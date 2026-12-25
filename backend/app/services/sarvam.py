@@ -4,15 +4,34 @@ import httpx
 from pydantic import ValidationError
 
 from app import config
-from app.schemas.goal import GoalAnalysis
+from app.schemas.goal import Draft, GoalAnalysis
 
 log = logging.getLogger("uvicorn.error")
 
 SYSTEM = (
     "Analyse the user's goal or unfinished task. They may write in English, Tamil or Tanglish. "
-    "Reply in English, as JSON. Do not invent facts. Put unknowns in missing_information "
-    "and ask at most 3 clarifying_questions. Do not guess their emotions."
+    "Reply as JSON. Do not invent facts. Put unknowns in missing_information "
+    "and ask at most 3 clarifying_questions. Do not guess their emotions. "
+    "In friction, say why the task is stuck: knowledge (don't know how), resource (missing "
+    "something needed), complexity (too big), execution (knows how but hasn't started), "
+    "decision (can't choose), or unclear if the user gave no reason. evidence must be copied "
+    "exactly from the user's words, or empty. reason is one plain sentence. question is the "
+    "one question that would best confirm or remove the blocker."
 )
+
+def in_language(language: str) -> str:
+    if language == "Tanglish":
+        language = "Tanglish (spoken Tamil mixed with English, in English letters)"
+    return (f"\nWrite all text values in {language}. Keep JSON keys, friction.type and "
+            "friction.evidence unchanged.")
+
+
+SHAPE = """
+Return only this JSON object, with no code fences or other text:
+{"goal_title": "", "goal_description": "", "desired_outcome": "",
+ "required_actions": [""], "missing_information": [""], "clarifying_questions": [""],
+ "friction": {"type": "knowledge|resource|complexity|execution|decision|unclear",
+              "evidence": "", "reason": "", "question": ""}}"""
 
 
 class SarvamError(Exception):
@@ -21,16 +40,14 @@ class SarvamError(Exception):
         self.status = status
 
 
-async def analyze(goal: str, transport: httpx.AsyncBaseTransport | None = None) -> GoalAnalysis:
+async def ask(system: str, user: str, model, transport=None):
     key = config.api_key()
     if not key:
         raise SarvamError("SARVAM_API_KEY is missing. Add it to backend/.env.", 503)
     body = {
         "model": config.MODEL,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": goal}],
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "max_tokens": 8192,
-        "response_format": {"type": "json_schema", "json_schema": {
-            "name": "goal_analysis", "schema": GoalAnalysis.model_json_schema()}},
     }
     try:
         async with httpx.AsyncClient(timeout=90, transport=transport) as client:
@@ -46,7 +63,28 @@ async def analyze(goal: str, transport: httpx.AsyncBaseTransport | None = None) 
         choice = r.json()["choices"][0]
         content = choice["message"]["content"] or ""
         # Tolerate code fences or extra text around the JSON object.
-        return GoalAnalysis.model_validate_json(content[content.find("{"):content.rfind("}") + 1])
+        result = model.model_validate_json(content[content.find("{"):content.rfind("}") + 1])
+        return result
     except (ValueError, KeyError, IndexError, TypeError, ValidationError) as e:
         log.error("Unreadable Sarvam reply: %s | body: %s", e, r.text[:3000])
         raise SarvamError("Sarvam returned an unreadable answer. Try again.")
+
+
+async def analyze(goal: str, transport: httpx.AsyncBaseTransport | None = None,
+                  language: str = "English") -> GoalAnalysis:
+    result = await ask(SYSTEM + SHAPE + in_language(language), goal, GoalAnalysis, transport)
+    # Never show a quote the user did not write.
+    if result.friction.evidence.lower() not in goal.lower():
+        result.friction.evidence = ""
+    return result
+
+
+RESOLVE = """The user is stuck on a task and has answered one question about why.
+Prepare the actual work that removes the blocker: an email, a message, a checklist or a short plan.
+Use only facts they gave; put [brackets] where a detail is unknown. Do not claim anything was sent
+or done. next_step is one action that takes about 10 minutes. Return only this JSON object, with no code fences: {"title": "", "content": "", "next_step": ""}
+content is a single plain-text string with \\n for new lines."""
+
+
+async def resolve(goal: str, question: str, answer: str, language: str) -> Draft:
+    return await ask(RESOLVE + in_language(language), f"Task: {goal}\nQuestion: {question}\nAnswer: {answer}", Draft)

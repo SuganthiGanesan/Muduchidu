@@ -1,1 +1,15 @@
-@import "tailwindcss"; body { background: #0b1030; color: #eceaff; color-scheme: dark; }
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Silkscreen&display=swap");
+@import "tailwindcss";
+
+body { background: #0f0f27; color: #f4f3fb; font-family: Figtree, system-ui, sans-serif; color-scheme: dark; }
+
+@layer components {
+  .pixel { font-family: Silkscreen, monospace; font-size: 0.75rem; letter-spacing: 0.08em; color: #a9a8d0; }
+  .card { background: #191a3b; border: 2px solid #f4f3fb; border-radius: 10px; box-shadow: 5px 6px 0 #f4f3fb; padding: 1.5rem; }
+  .field { width: 100%; background: #12132e; border: 2px solid #4a4b86; border-radius: 8px; padding: 1rem; }
+  .field:focus { outline: none; border-color: #8296f8; }
+  .btn { background: #e96c2f; color: #111; font-weight: 700; border: 2px solid #111; border-radius: 8px; box-shadow: 3px 3px 0 #ffb052; padding: 0.65rem 1.5rem; cursor: pointer; }
+  .btn:hover:enabled { background: #ffb052; }
+  .btn:active:enabled { transform: translate(3px, 3px); box-shadow: none; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+}
