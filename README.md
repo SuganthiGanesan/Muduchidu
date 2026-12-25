@@ -1,32 +1,72 @@
-# MUDICHIDU (Stage 1)
-React + Vite -> (dev proxy) -> FastAPI -> Sarvam-105B (/v2/chat/completions, JSON schema output).
+# MUDICHIDU
 
-## Prerequisites
-Python 3.10+, Node 20+, a Sarvam API key.
+**To-do apps remind you. MUDICHIDU asks why you're stuck.**
 
-## Backend (PowerShell)
+A multilingual AI follow-through agent for the **Stop Procrastinating** track of the Sarvam AI Year-End Hackathon.
+
+## How it works
+1. Type or speak the task you have been putting off.
+2. It names the blocker and quotes your own words as evidence.
+3. It asks one question (you can listen to it).
+4. You answer, and it drafts the fix: an email, message, checklist or plan.
+5. You edit, approve and copy it. Nothing is sent automatically.
+
+**Example:** `daily 5 jobs apply pannanum but not finding suitable jobs`
+
+## Sarvam AI products
+| Product | Model | Used for |
+|---|---|---|
+| Sarvam 105B | `sarvam-105b` | Goal analysis, blocker diagnosis, drafting |
+| Saaras | `saaras:v4` | Voice input, code-mixed speech |
+| Bulbul | `bulbul:v3` | Reading the question aloud |
+
+## Reply languages
+English, Tamil, Tanglish, Hindi, Telugu, Kannada, Malayalam
+
+## Tech stack
+React, Vite, Tailwind CSS, FastAPI, Pydantic, httpx
+
+    Browser -> FastAPI -> Sarvam APIs
+
+The API key stays on the backend.
+
+## Run locally (Windows Command Prompt)
+You need Python 3.10+, Node 20+ and a Sarvam API key.
+
+Backend:
+
     cd backend
     python -m venv .venv
-    .venv\Scripts\activate
+    .venv\Scripts\activate.bat
     pip install -r requirements.txt
-    copy .env.example .env      # add SARVAM_API_KEY
+    copy .env.example .env
+    notepad .env
     uvicorn app.main:app --reload
 
-## Frontend (second terminal)
+Add `SARVAM_API_KEY` in `.env`. Then, in a second window:
+
     cd frontend
     npm install
-    npm run dev                 # http://localhost:5173
+    npm run dev
 
-## Tests (in backend)
-    pytest                      # offline
-    $env:RUN_LIVE="1"; pytest   # also calls real Sarvam
+Open http://localhost:5173
 
 ## API
-- GET /health -> {"status":"ok"}
-- POST /api/goals/analyze {"goal": "..."} (3-2000 chars) -> goal_title, goal_description,
-  desired_outcome, required_actions, missing_information, clarifying_questions.
-  Errors: 422 input, 503 no key, 504 timeout, 502 Sarvam failure.
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Health check |
+| `POST /api/goals/analyze` | Analyze a task and diagnose the blocker |
+| `POST /api/goals/resolve` | Draft the fix from your answer |
+| `POST /api/voice/transcribe` | Speech to text |
+| `POST /api/voice/speak` | Text to speech |
 
-## Files
-- backend/app: config.py (settings), schemas/goal.py (models), services/sarvam.py (API call), routes/goals.py (endpoints), main.py
-- frontend/src: App.jsx (screen), api.js (backend call), components/Result.jsx (analysis view)
+## Tests
+
+    cd backend
+    pytest
+
+## Current limits
+Tasks are not saved between sessions, and voice recordings are limited to under 30 seconds.
+
+## Next
+Recovery loop for tasks that are still stuck, saved history and a live deployment.
