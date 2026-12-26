@@ -10,10 +10,10 @@ Built for the **Stop Procrastinating** track of the **Sarvam AI Year-End Hackath
 
 **Try it in a minute**
 
-1. Open **AI Coach** and type (or speak) something you have been putting off — even in Tanglish, like `"Daily 5 AI jobs apply pannanum, but I keep delaying my resume update"`.
-2. MUDICHIDU quotes your own words as evidence, names the real blocker (complexity, resource, knowledge, execution, or decision), checks your past memory, and asks one targeted question you can hear out loud.
-3. Answer it (or upload your resume PDF/image, or dictate a voice note). It writes the actual fix — a plan, checklist, or message — and lets you dub a voice reply in another Indian language.
-4. Save it to **My Tasks**, and if you stall again, tap **I'm still stuck** to launch a fresh **Five-Minute Restart**.
+1. Open **AI Coach** and type (or speak with **Saaras**) something you have been putting off — even in Tanglish, like `"Daily 5 AI jobs apply pannanum, but I keep delaying my resume update"`.
+2. MUDICHIDU quotes your own words as evidence, names the real blocker with **Sarvam 105B** + **Sarvam Prism**, checks your **Personal Memory**, and asks one unlocking question you can listen to with **Bulbul**.
+3. Answer it by typing, dictating a clean voice note (**Sarvam Dictate**), or uploading your resume PDF/image (**Sarvam Document AI**). It prepares your actionable fix, lets you translate it (**Mayura**), dub a voice reply in another language (**Content Studio**), or start a live spoken call with your **Voice Agent**.
+4. Save the plan to **My Goals** & **My Tasks**. If you stall later, click **I'm still stuck** for a fresh **Token Factory (`gemma4`)** **Five-Minute Restart**, or run a **Weekly Review** with the **Sarvam Cowork** agent.
 
 Most productivity apps fail for the same reason: they assume you forgot. Usually you didn't forget — the task felt too large, a prerequisite was missing, or you couldn't decide where to start. Adding another reminder doesn't solve friction; diagnosing the friction does.
 
@@ -30,6 +30,14 @@ Most productivity apps fail for the same reason: they assume you forgot. Usually
 
 ![AI Coach diagnosing a resume procrastination blocker with Sarvam Prism probability, remembered history, and personalized follow-through strategy](docs/coach.png)
 
+**Without typing everything yourself — voice calls, document parsing, and dubbing**
+
+- Upload a PDF, PNG, or JPG resume or document (**Sarvam Document AI**) so your draft reflects your real experience instead of `[placeholders]`.
+- Dictate clean, filler-free notes (**Sarvam Dictate**) or record multilingual code-mixed audio (**Saaras**).
+- Translate drafts across Indian languages (**Mayura**), dub a short voice/video reply in your own cloned voice (**Sarvam Content Studio**) with inline audio/video playback, or start a live spoken coaching call (**Sarvam Voice Agents**).
+
+![AI Coach action draft with Mayura translation, Five-Minute Restart shortcut, Sarvam Content Studio dubbing, and a live Sarvam Voice Agent call](docs/voice-agent-dubbing.png)
+
 **When you hit a wall halfway through**
 
 - Tap **I'm still stuck** on any task in **My Tasks**.
@@ -41,24 +49,21 @@ Most productivity apps fail for the same reason: they assume you forgot. Usually
 **When you want clarity across your day**
 
 - **Action Hub** removes decision fatigue by surfacing your single Next Recommended Action, Today's Priority Actions, Overdue items, Recovery Suggestions, and a **Weekly Review** powered by **Sarvam Cowork (Managed Agents)**.
-- **Talk to your Voice Coach** directly inside **AI Coach** via **Sarvam Voice Agents** for a live spoken coaching conversation.
+- **My Goals** lets you set target dates, generate AI milestone breakdowns (`Sarvam 105B`), track % progress, and convert milestones directly into tasks.
 - **Smart Scheduler** builds conflict-free Daily and Weekly time blocks (`409` overlap protection) and orders open tasks by deadline, urgency, and effort.
 - **Smart Reminders** tracks due and overdue nudges with quick snooze presets (`+10m`, `+1h`, `Tomorrow 9 AM`) and intelligent suggestions for unreminded tasks.
 - **Deadline Rescue Mode** triages looming deadlines honestly — it never promises impossible timelines, isolates critical-path steps, and tells you what to postpone.
 - **Email Assistant** drafts, translates, and saves follow-up emails for tasks you have been putting off. Nothing is ever sent automatically.
 
+![Action Hub showing priority actions, recovery suggestions, recently completed tasks, and the Sarvam Cowork Weekly Review agent](docs/action-hub.png)
+
 **Every week**
 
+- **Personal Memory & Blocker History** store what worked, what stalled, preferences, and searchable/filterable diagnostic timelines across sessions.
 - **Progress & Insights** tracks real 14-day completions, goal completion rates, recovery success rates, common blockers, and most effective strategies.
-- **Procrastination Pattern Detection** only surfaces behavioural patterns (like complexity paralysis or missing deadlines) once you have enough stored history to back them up with real evidence.
+- **Procrastination Pattern Detection** only surfaces behavioural patterns (like postponing high-priority tasks or complexity paralysis) once you have enough stored history to back them up with real evidence.
 
 ![Progress & Insights showing 14-day completion trend, common blockers, pattern detection, and most effective strategies](docs/insights.png)
-
-**Without typing everything yourself**
-
-- Upload a PDF, PNG, or JPG resume or document in AI Coach so your generated action plan and drafts use your real background instead of placeholders.
-- Speak naturally with **Saaras** or clean filler-free **Sarvam Dictate**.
-- Dub a short voice or video message (`.wav`, `.mp3`, `.m4a`, `.mp4`) into another Indian language in your own cloned voice via **Sarvam Content Studio**, with inline audio/video playback and download.
 
 ---
 
@@ -94,11 +99,23 @@ All Sarvam AI calls run strictly on the FastAPI backend (`backend/.env` keeps `S
 
 ---
 
+## 13-View Platform & API Map
+
+| Section | Views | Key Backend Endpoints |
+|---|---|---|
+| **Overview** | Dashboard, AI Coach (with Voice Agents, Document AI, Dictate & Dubbing) | `/api/dashboard`, `/api/dashboard/recommendation`, `/api/goals/analyze`, `/api/goals/resolve`, `/api/document/read`, `/api/dub`, `/api/coach/config`, `/api/sarvam/*` |
+| **Productivity** | My Goals, My Tasks (with Smart Recovery Loop & 5-Min Restart), Action Hub (with Cowork Weekly Review), Smart Scheduler, Smart Reminders | `/api/goals-manage`, `/api/tasks`, `/api/tasks/{id}/stuck`, `/api/tasks/{id}/recover`, `/api/recovery/attempts`, `/api/review`, `/api/schedule` |
+| **Intelligence** | Personal Memory, Blocker History, Progress & Insights | `/api/memory`, `/api/history`, `/api/insights` |
+| **Tools** | Email Assistant, Deadline Rescue | `/api/email/draft`, `/api/email/drafts`, `/api/rescue/analyze`, `/api/rescue/apply` |
+| **Preferences** | Settings (Language, Bulbul Speaker, Theme, Memory Controls, JSON Export, Reset) | `/api/settings`, `/api/settings/export`, `/api/settings/data` |
+
+---
+
 ## Three rules it follows
 
 - **Evidence before advice.** `friction.evidence` is verified on the backend against the exact text you wrote — if the model quotes words you didn't write, they are stripped. Procrastination pattern detection is withheld until you have enough real history (`>= 3` signals and `>= 2` matching events).
 - **Honest numbers and realistic deadlines.** Consistency scores, weekly charts, and completion rates are computed strictly from real stored SQLite timestamps — never invented. **Deadline Rescue Mode** is instructed to flag impossible deadlines (`feasible: false`) and recommend scope cuts rather than false promises.
-- **You stay in control of every action.** Drafts, action plans, emails, and dubbed voice messages are never sent automatically, and every visitor's data is isolated behind an `X-Visitor-Id` token with rate limiting (`45/min` on AI/voice routes, `240/min` on CRUD).
+- **You stay in control of every action.** Drafts, action plans, emails, and dubbed voice messages are never sent automatically, and every visitor's data is isolated behind an `X-Visitor-Id` token with sliding-window rate limiting (`45/min` on AI/voice routes, `240/min` on CRUD).
 
 ---
 
@@ -117,7 +134,9 @@ copy .env.example .env
 notepad .env
 ```
 
-Paste your `SARVAM_API_KEY` inside `backend\.env`, then start FastAPI:
+Add `SARVAM_API_KEY` inside `backend\.env`. For **Sarvam Voice Agents**, also set `SARVAM_AGENT_API_KEY` (if separate from `SARVAM_API_KEY`), `SARVAM_AGENT_ORG_ID`, `SARVAM_AGENT_WORKSPACE_ID`, and `SARVAM_AGENT_APP_ID`. (Optional: `SARVAM_COWORK_AGENT_ID` to reuse an existing Cowork agent; otherwise MUDICHIDU creates and caches one automatically on first weekly review.)
+
+Start FastAPI:
 
 ```cmd
 uvicorn app.main:app --reload
