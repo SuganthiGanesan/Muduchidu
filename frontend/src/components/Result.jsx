@@ -19,9 +19,20 @@ export default function Result({ data, goal, language }) {
         <h3 className="pixel !text-[#ffb052] uppercase">Why you're stuck: {data.friction.type}</h3>
         {data.friction.evidence && <p className="mt-2 italic">You said: “{data.friction.evidence}”</p>}
         <p className="mt-2 text-indigo-200">{data.friction.reason}</p>
+        {data.prism_type && (
+          <p className="pixel mt-2">
+            SARVAM PRISM: {data.prism_type.toUpperCase()} ({Math.round(data.prism_probability * 100)}%)
+          </p>
+        )}
         <p className="mt-3 font-semibold">{data.friction.question}</p>
         <Speak text={data.friction.question} language={language} />
       </div>
+      {data.remembered && (
+        <div className="card">
+          <p className="pixel">REMEMBERED FROM BEFORE</p>
+          <p className="mt-2 whitespace-pre-wrap">{data.remembered}</p>
+        </div>
+      )}
       <Resolve goal={goal} language={language} question={data.friction.question} />
       {lists.map(([key, title]) => data[key].length > 0 && (
         <div key={key} className="card">

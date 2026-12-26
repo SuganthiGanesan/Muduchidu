@@ -28,6 +28,9 @@ class GoalAnalysis(BaseModel):
     missing_information: list[str]
     clarifying_questions: list[str]
     friction: Friction
+    remembered: str = ""
+    prism_type: str = ""
+    prism_probability: float = 0
 
 
 class ResolveRequest(GoalRequest):

@@ -1,5 +1,6 @@
-import { Bell, ListChecks, MessageCircle, PanelLeft, Zap } from "lucide-react";
+import { Bell, History as HistoryIcon, ListChecks, MessageCircle, PanelLeft, Zap } from "lucide-react";
 import { useState } from "react";
+import History from "./pages/History";
 import Coach from "./pages/Coach";
 import Tasks from "./pages/Tasks";
 
@@ -8,6 +9,7 @@ const items = [
   ["tasks", "My Tasks", ListChecks],
   ["reminders", "Reminders", Bell],
   ["hub", "Action Hub", Zap],
+  ["history", "History", HistoryIcon],
 ];
 
 export default function App() {
@@ -30,7 +32,7 @@ export default function App() {
       </nav>
       <div className="min-w-0 flex-1">
         <div className={view === "coach" ? "" : "hidden"}><Coach /></div>
-        <div className={view === "coach" ? "" : "mx-auto max-w-2xl px-5 py-12"}><Tasks view={view} /></div>
+        <div className={view === "coach" ? "" : "mx-auto max-w-2xl px-5 py-12"}>{view === "history" ? <History /> : <Tasks view={view} />}</div>
       </div>
     </div>
   );

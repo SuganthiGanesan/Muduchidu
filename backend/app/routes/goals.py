@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
 
 from app.schemas.goal import Draft, GoalAnalysis, GoalRequest, ResolveRequest
-from app.services import sarvam
+from app.routes import history
+from app.services import prism, sarvam
 
 router = APIRouter()
 
@@ -14,7 +15,12 @@ def health():
 @router.post("/api/goals/analyze", response_model=GoalAnalysis)
 async def analyze_goal(payload: GoalRequest):
     try:
-        return await sarvam.analyze(payload.goal, language=payload.language)
+        result = await sarvam.analyze(payload.goal, language=payload.language,
+                                      past=history.recall(payload.goal))
+        checked = await prism.classify(payload.goal)
+        result.prism_type, result.prism_probability = checked or ("", 0)
+        history.save(payload.goal, result.friction.type, result.friction.reason)
+        return result
     except sarvam.SarvamError as e:
         raise HTTPException(e.status, str(e))
 
