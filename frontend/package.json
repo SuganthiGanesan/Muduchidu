@@ -9,7 +9,8 @@
   "dependencies": {
     "lucide-react": "^1.96.0",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "sarvam-conv-ai-sdk": "^0.0.42"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",

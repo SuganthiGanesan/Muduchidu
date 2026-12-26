@@ -40,7 +40,8 @@ Most productivity apps fail for the same reason: they assume you forgot. Usually
 
 **When you want clarity across your day**
 
-- **Action Hub** removes decision fatigue by surfacing your single Next Recommended Action, Today's Priority Actions, Overdue items, and Recovery Suggestions.
+- **Action Hub** removes decision fatigue by surfacing your single Next Recommended Action, Today's Priority Actions, Overdue items, Recovery Suggestions, and a **Weekly Review** powered by **Sarvam Cowork (Managed Agents)**.
+- **Talk to your Voice Coach** directly inside **AI Coach** via **Sarvam Voice Agents** for a live spoken coaching conversation.
 - **Smart Scheduler** builds conflict-free Daily and Weekly time blocks (`409` overlap protection) and orders open tasks by deadline, urgency, and effort.
 - **Smart Reminders** tracks due and overdue nudges with quick snooze presets (`+10m`, `+1h`, `Tomorrow 9 AM`) and intelligent suggestions for unreminded tasks.
 - **Deadline Rescue Mode** triages looming deadlines honestly — it never promises impossible timelines, isolates critical-path steps, and tells you what to postpone.
@@ -73,9 +74,9 @@ Pick your preferred language in **AI Coach**, **Settings**, **Deadline Rescue**,
 
 ---
 
-## All 9 Sarvam AI products it uses
+## All 11 Sarvam AI products it uses
 
-All Sarvam AI calls run strictly on the FastAPI backend (`backend/.env` keeps `SARVAM_API_KEY` private; zero keys ever reach the browser).
+All Sarvam AI calls run strictly on the FastAPI backend (`backend/.env` keeps `SARVAM_API_KEY` and `SARVAM_AGENT_*` private; zero keys ever reach the browser).
 
 | # | Sarvam Product | Model / API | Where | Why |
 |---|---|---|---|---|
@@ -88,6 +89,8 @@ All Sarvam AI calls run strictly on the FastAPI backend (`backend/.env` keeps `S
 | 7 | **Mayura / Sarvam Translate** | `mayura:v1` (`/translate`) | `routes/voice.py`, `components/Resolve.jsx`, `pages/EmailAssistant.jsx` | Translates generated action drafts and email drafts across Indian languages in 900-character boundary-safe chunks. |
 | 8 | **Document AI** | `/doc-ai/v1/job` | `routes/document.py`, `components/DocumentUpload.jsx`, `components/Resolve.jsx` | Digitises uploaded PDF, PNG, or JPG resumes/documents into Markdown so drafts reflect your real details. |
 | 9 | **Content Studio** | `sarvamai` Dubbing API (`/dubbing`) | `routes/dub.py`, `components/DubMessage.jsx`, `components/Resolve.jsx` | Dubs a short audio or video message into another Indian language using voice cloning, polls export status cleanly, and renders an inline player + download link. |
+| 10 | **Voice Agents** | `sarvam-conv-ai-sdk` (`/api/coach/config`, `/api/sarvam/*`) | `routes/coach.py`, `components/VoiceCoach.jsx`, `pages/Coach.jsx` | Live spoken coaching calls with real-time transcript streaming while proxying authentication securely through the backend. |
+| 11 | **Cowork (Managed Agents)** | `chat.sarvamclaw.sarvam.ai` (`/v2/agents`, `/v1/responses`) | `routes/review.py`, `components/WeeklyReview.jsx`, `pages/ActionHub.jsx` | Autonomous weekly review agent (`mudichidu-weekly-review`) that summarises your tasks, highlights blockers, and suggests three under-10-minute next steps. |
 
 ---
 

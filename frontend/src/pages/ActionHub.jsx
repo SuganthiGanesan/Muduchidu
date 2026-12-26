@@ -3,6 +3,7 @@ import {
   AlertTriangle, ArrowRight, CheckCircle2, Clock3, Flame, Play, RotateCcw, Zap,
 } from "lucide-react";
 import { getTasks, updateTask } from "../api";
+import WeeklyReview from "../components/WeeklyReview";
 
 export default function ActionHub({ onNavigate, onOpenRestartModal }) {
   const [tasks, setTasks] = useState([]);
@@ -206,6 +207,8 @@ export default function ActionHub({ onNavigate, onOpenRestartModal }) {
           </div>
         </div>
       )}
+
+      <WeeklyReview />
     </section>
   );
 }

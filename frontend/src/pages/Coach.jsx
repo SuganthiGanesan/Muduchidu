@@ -3,6 +3,7 @@ import { ArrowUpRight, BrainCircuit, Sparkles, WandSparkles } from "lucide-react
 import { analyzeGoal, LANGUAGES } from "../api";
 import { Mic } from "../components/Voice";
 import Result from "../components/Result";
+import VoiceCoach from "../components/VoiceCoach";
 
 export default function Coach({ settings, onStartRestart, onNavigate }) {
   const [goal, setGoal] = useState("");
@@ -155,6 +156,8 @@ export default function Coach({ settings, onStartRestart, onNavigate }) {
           onNavigate={onNavigate}
         />
       )}
+
+      <VoiceCoach />
     </div>
   );
 }

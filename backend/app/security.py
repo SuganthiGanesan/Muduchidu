@@ -16,6 +16,7 @@ AI_PREFIXES = (
     "/api/email/draft",
     "/api/dashboard/recommendation",
     "/api/schedule/recommend",
+    "/api/review",
 )
 
 

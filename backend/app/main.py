@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.routes.coach import router as coach_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.document import router as document_router
 from app.routes.dub import router as dub_router
@@ -11,6 +12,7 @@ from app.routes.insights import router as insights_router
 from app.routes.memory import router as memory_router
 from app.routes.recovery import recovery_router, router as recovery_router_tasks
 from app.routes.rescue import router as rescue_router
+from app.routes.review import router as review_router
 from app.routes.schedule import router as schedule_router
 from app.routes.settings import router as settings_router
 from app.routes.tasks import router as task_router
@@ -36,3 +38,5 @@ app.include_router(email_router)
 app.include_router(settings_router)
 app.include_router(document_router)
 app.include_router(dub_router)
+app.include_router(coach_router)
+app.include_router(review_router)
