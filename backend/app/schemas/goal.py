@@ -3,7 +3,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-Language = Literal["English", "Tamil", "Tanglish", "Hindi", "Telugu", "Kannada", "Malayalam"]
+Language = Literal["English", "Tamil", "Tanglish", "Hindi", "Telugu", "Kannada", "Malayalam",
+                   "Bengali", "Marathi", "Gujarati", "Punjabi", "Odia"]
 
 
 class GoalRequest(BaseModel):

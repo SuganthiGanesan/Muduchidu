@@ -21,7 +21,7 @@ A multilingual AI follow-through agent for the **Stop Procrastinating** track of
 | Bulbul | `bulbul:v3` | Reading the question aloud |
 
 ## Reply languages
-English, Tamil, Tanglish, Hindi, Telugu, Kannada, Malayalam
+English, Tamil, Tanglish, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia
 
 ## Tech stack
 React, Vite, Tailwind CSS, FastAPI, Pydantic, httpx

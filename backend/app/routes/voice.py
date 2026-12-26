@@ -9,7 +9,8 @@ from app.schemas.goal import Language
 
 router = APIRouter(prefix="/api/voice")
 CODES = {"English": "en-IN", "Tamil": "ta-IN", "Tanglish": "ta-IN", "Hindi": "hi-IN",
-         "Telugu": "te-IN", "Kannada": "kn-IN", "Malayalam": "ml-IN"}
+         "Telugu": "te-IN", "Kannada": "kn-IN", "Malayalam": "ml-IN",
+         "Bengali": "bn-IN", "Marathi": "mr-IN", "Gujarati": "gu-IN", "Punjabi": "pa-IN", "Odia": "od-IN"}
 
 
 class SpeakRequest(BaseModel):
@@ -45,3 +46,29 @@ async def speak(payload: SpeakRequest):
         "text": payload.text, "model": "bulbul:v3", "speaker": "shubh",
         "target_language_code": CODES[payload.language]})
     return Response(base64.b64decode(data["audios"][0]), media_type="audio/wav")
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+    language: Language
+
+
+def chunks(text: str, size: int = 900):
+    """Split on line breaks or spaces to stay within Mayura's input limit."""
+    while len(text) > size:
+        cut = max(text.rfind("\n", 0, size), text.rfind(" ", 0, size))
+        cut = cut if cut > 0 else size
+        yield text[:cut]
+        text = text[cut:].lstrip()
+    yield text
+
+
+@router.post("/translate")
+async def translate(payload: TranslateRequest):
+    parts = []
+    for part in chunks(payload.text):
+        data = await call("/translate", json={
+            "input": part, "model": "mayura:v1", "source_language_code": "auto",
+            "target_language_code": CODES[payload.language]})
+        parts.append(data["translated_text"])
+    return {"text": "\n".join(parts)}
