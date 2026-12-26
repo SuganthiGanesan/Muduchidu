@@ -5,3 +5,5 @@ pydantic
 python-dotenv
 pytest
 python-multipart
+
+sarvamai>=0.1.50

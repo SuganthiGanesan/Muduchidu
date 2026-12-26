@@ -116,8 +116,8 @@ export const exportVisitorData = () => apiFetch("/api/settings/export");
 export const clearVisitorData = (scope) =>
   apiFetch(`/api/settings/data?scope=${encodeURIComponent(scope)}`, { method: "DELETE" });
 
-export const transcribeAudio = (formData) =>
-  apiFetch("/api/voice/transcribe", { method: "POST", body: formData });
+export const transcribeAudio = (formData, path = "/api/voice/transcribe") =>
+  apiFetch(path, { method: "POST", body: formData });
 export const speakText = (text, language = "English", speaker = "shubh") =>
   jsonReq("/api/voice/speak", "POST", { text, language, speaker });
 export const translateText = (text, language) =>

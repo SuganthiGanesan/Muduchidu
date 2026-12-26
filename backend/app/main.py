@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 
 from app.routes.dashboard import router as dashboard_router
+from app.routes.document import router as document_router
+from app.routes.dub import router as dub_router
 from app.routes.email_assistant import router as email_router
 from app.routes.goals import router
 from app.routes.goals_crud import router as goals_crud_router
@@ -32,3 +34,5 @@ app.include_router(schedule_router)
 app.include_router(rescue_router)
 app.include_router(email_router)
 app.include_router(settings_router)
+app.include_router(document_router)
+app.include_router(dub_router)

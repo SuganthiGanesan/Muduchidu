@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { ArrowRight, Copy, FileText, Play, Save } from "lucide-react";
 import { createTask, LANGUAGES, resolveGoal, translateText } from "../api";
+import DocumentUpload from "./DocumentUpload";
+import DubMessage from "./DubMessage";
 import { Mic } from "./Voice";
 
 export default function Resolve({ goal, question, language, onStartRestart }) {
   const [answer, setAnswer] = useState("");
+  const [doc, setDoc] = useState("");
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -13,7 +16,7 @@ export default function Resolve({ goal, question, language, onStartRestart }) {
     setBusy(true);
     setNote("");
     try {
-      setDraft(await resolveGoal({ goal, question, answer, language }));
+      setDraft(await resolveGoal({ goal, question, answer, language, document: doc }));
     } catch (e) {
       setNote(e.message);
     }
@@ -84,8 +87,10 @@ export default function Resolve({ goal, question, language, onStartRestart }) {
         />
       </div>
 
+      <DocumentUpload onText={setDoc} />
+
       <div className="flex flex-wrap items-center gap-3">
-        <Mic onText={(t) => setAnswer((old) => `${old} ${t}`.trim())} label="Speak answer" />
+        <Mic path="/api/voice/dictate" label="Dictate a voice note" onText={(t) => setAnswer((old) => `${old} ${t}`.trim())} />
         <button className="btn btn-sm" disabled={busy || !answer.trim()} onClick={prepare}>
           {busy ? "Preparing your fix..." : <>Prepare my fix <ArrowRight size={14} /></>}
         </button>
@@ -144,6 +149,8 @@ export default function Resolve({ goal, question, language, onStartRestart }) {
               <Copy size={13} /> Approve &amp; copy
             </button>
           </div>
+
+          <DubMessage />
         </div>
       )}
 

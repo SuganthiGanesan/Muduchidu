@@ -2,131 +2,108 @@
 
 **Understand. Remember. Resolve. Execute.**
 
-A multilingual AI follow-through agent built for the **Stop Procrastinating** track of the Sarvam AI Year-End Hackathon.
+**To-do apps keep reminding you about the task you are avoiding. MUDICHIDU finds out why you're stuck, remembers what worked for you last time, and gives you one five-minute move to get started.**
 
-MUDICHIDU is not another chatbot or to-do list. It understands what you want to accomplish, diagnoses why you are stuck, recalls past blockers and what worked previously, breaks heavy goals into manageable actions, runs a **Smart Recovery Loop** with a **Five-Minute Restart** timer when you stall, and adapts from your real history without fabricating metrics.
+![MUDICHIDU Overview Dashboard showing active goals, weekly productivity, task completion breakdown, and next recommended action](docs/dashboard.png)
 
----
+Built for the **Stop Procrastinating** track of the **Sarvam AI Year-End Hackathon**.
 
-## Architecture
+**Try it in a minute**
 
-```
-+-------------------------------------------------------------------+
-|                   React 19 + Vite + Tailwind UI                   |
-|  13-View Collapsible Shell (Warm Ivory #f8f0e0 & Bold #171310)    |
-|  Overview:     Dashboard | AI Coach                               |
-|  Productivity: My Goals | My Tasks | Action Hub | Scheduler |     |
-|                Smart Reminders                                    |
-|  Intelligence: Personal Memory | Blocker History | Insights       |
-|  Tools:        Email Assistant | Deadline Rescue                  |
-|  Preferences:  Settings                                           |
-+---------------------------------+---------------------------------+
-                                  |  HTTP + JSON + X-Visitor-Id
-                                  v
-+-------------------------------------------------------------------+
-|                     FastAPI Backend (app/main.py)                 |
-|  Security: Per-Visitor Isolation (X-Visitor-Id) + Rate Limiting   |
-|  Routes: goals, voice, tasks, recovery, history, dashboard,       |
-|          goals_crud, memory, insights, schedule, rescue,          |
-|          email_assistant, settings                                |
-+----------------+----------------------------------+---------------+
-                 |                                  |
-                 v                                  v
-+--------------------------------+   +------------------------------+
-|  SQLite Persistence (mudichidu)|   |     Sarvam AI Services       |
-|  tasks, goals, milestones,     |   | - sarvam-105b (/v2/chat/     |
-|  sessions, recovery_attempts,  |   |   completions)               |
-|  memory_items, schedule_blocks,|   | - sarvam-prism (/v2/         |
-|  email_drafts, user_settings   |   |   systemone)                 |
-|  (Non-destructive migrations)  |   | - saaras:v4 (/speech-to-text)|
-+--------------------------------+   | - bulbul:v3 (/text-to-speech)|
-                                     | - mayura:v1 (/translate)     |
-                                     | - gemma4 (Token Factory)     |
-                                     +------------------------------+
-```
+1. Open **AI Coach** and type (or speak) something you have been putting off — even in Tanglish, like `"Daily 5 AI jobs apply pannanum, but I keep delaying my resume update"`.
+2. MUDICHIDU quotes your own words as evidence, names the real blocker (complexity, resource, knowledge, execution, or decision), checks your past memory, and asks one targeted question you can hear out loud.
+3. Answer it (or upload your resume PDF/image, or dictate a voice note). It writes the actual fix — a plan, checklist, or message — and lets you dub a voice reply in another Indian language.
+4. Save it to **My Tasks**, and if you stall again, tap **I'm still stuck** to launch a fresh **Five-Minute Restart**.
+
+Most productivity apps fail for the same reason: they assume you forgot. Usually you didn't forget — the task felt too large, a prerequisite was missing, or you couldn't decide where to start. Adding another reminder doesn't solve friction; diagnosing the friction does.
 
 ---
 
-## Sarvam AI Products Used
+## How it gets you unstuck
 
-All Sarvam AI calls run strictly on the backend (`backend/.env` holds `SARVAM_API_KEY`; no keys are exposed in frontend code):
+**When you're staring at a heavy goal**
 
-| Sarvam Product | Model / Endpoint | Where Used in MUDICHIDU | Exact Purpose |
-|---|---|---|---|
-| **Sarvam 105B** | `sarvam-105b` (`https://api.sarvam.ai/v2/chat/completions`) | `app/services/sarvam.py` -> `goals.py`, `dashboard.py`, `goals_crud.py`, `schedule.py`, `rescue.py`, `email_assistant.py`, `recovery.py` | Core reasoning engine: goal analysis & blocker diagnosis (`analyze`), actionable fix drafting (`resolve`), goal milestone breakdown (`plan_goal`), realistic deadline triage (`rescue_deadline`), editable email drafting (`draft_email`), daily focus recommendation (`daily_recommendation`), smart schedule ordering (`recommend_schedule`), recovery check-in question (`stuck`), and fallback for 5-minute recovery planning. |
-| **Sarvam Prism (Decisions API)** | `sarvam-prism` (`https://api.sarvam.ai/v2/systemone`) | `app/services/prism.py` -> `routes/goals.py` | Independent second-opinion blocker classification (`knowledge`, `resource`, `complexity`, `execution`, `decision`, `unclear`) with confidence probability displayed on AI Coach results and stored in Blocker History. Gracefully skipped if unavailable so primary analysis continues uninterrupted. |
-| **Saaras** | `saaras:v4` (`https://api.sarvam.ai/speech-to-text`, `mode: "codemix"`) | `app/routes/voice.py` -> `components/Voice.jsx` | Browser microphone audio converted to 16 kHz mono WAV and transcribed for code-mixed multilingual voice input across AI Coach, Answer Resolution, and Recovery check-ins. |
-| **Bulbul** | `bulbul:v3` (`https://api.sarvam.ai/text-to-speech`) | `app/routes/voice.py` -> `components/Voice.jsx`, `pages/Settings.jsx` | Reads clarifying coaching questions aloud in the user's selected Indian language with selectable speakers (`shubh`, `anushka`, `abhilash`, `manisha`, `vidya`, `arya`, `karun`, `hitesh`). |
-| **Mayura** | `mayura:v1` (`https://api.sarvam.ai/translate`, `source_language_code: "auto"`) | `app/routes/voice.py` -> `components/Resolve.jsx`, `pages/EmailAssistant.jsx` | Chunked translation (900-char boundary-aware chunks) for translating generated action drafts and email drafts across supported Indian languages. |
-| **Token Factory (Gemma 4)** | `gemma4` (`https://api.sarvam.ai/v2/chat/completions`) | `app/config.py` -> `app/routes/recovery.py` | Primary model for generating non-repetitive **5-Minute Restart** micro-steps and alternative approaches when a user clicks **"I'm still stuck"** (with automatic fallback to `sarvam-105b`). |
+- Type or speak your goal in English, Tamil, Tanglish, or 9 other Indian languages, plus what you are struggling with.
+- **Sarvam 105B** and **Sarvam Prism** independently classify your blocker and highlight the exact phrase from your own words that caused the stall.
+- Review **Goal Understanding**, **Desired Outcome**, **Blocker Diagnosis**, **Why You're Stuck**, and **Recommended Approach** — alongside what MUDICHIDU remembers worked or failed for you before.
+- Edit the suggested **Action Plan** inline, then approve and save it straight into **My Goals** (with milestones) and **My Tasks**.
 
-**Supported Languages (12):** English, Tamil, Tanglish, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia.
+![AI Coach diagnosing a resume procrastination blocker with Sarvam Prism probability, remembered history, and personalized follow-through strategy](docs/coach.png)
 
----
+**When you hit a wall halfway through**
 
-## Features Created
+- Tap **I'm still stuck** on any task in **My Tasks**.
+- Instead of repeating the same generic tip, MUDICHIDU reads your previous recovery attempts and **Personal Memory**, asks what got in the way *this* time, and uses **Token Factory (`gemma4`)** to propose a different angle and one concrete 5-minute micro-step.
+- Launch the **Five-Minute Restart** circular countdown timer (`Start`, `Pause`, `Reset`), check off the micro-steps, and record whether the restart worked — feeding real evidence back into your memory.
 
-### 1. Overview
-- **Overview Dashboard**: Live KPI cards (Active Goals, Total Tasks, Completed, Pending, Overdue, Consistency Score derived strictly from real completion & recovery history), 7-day Weekly Productivity bar chart, Task Completion donut chart, Suggested Next Action, Upcoming Deadlines, Recent Activity feed, and on-demand Sarvam AI Daily Recommendation.
-- **AI Coach**: Accepts goal/task + optional struggle description + Saaras voice input + preferred language. Displays 7 interactive cards: **Goal Understanding**, **Desired Outcome**, **Blocker Diagnosis** (with exact user quote evidence & Sarvam Prism probability badge), **Why You're Stuck** (with Bulbul "Hear question" audio), **Recommended Approach** (plus remembered past sessions & strategies), **Editable Action Plan** (add/edit/remove steps and approve/save directly to My Goals & My Tasks), and **Your Next Step** / **Action Draft Resolution** (with Mayura translation, copy & approve, or launch 5-Min Restart).
+![Five-Minute Restart modal with live circular countdown timer, micro-steps, and recovery outcome tracking](docs/restart.png)
 
-### 2. Productivity
-- **My Goals**: Create goals with target dates, priorities, and categories; generate AI milestone plans with Sarvam 105B; check off milestones with automatic progress tracking; convert any milestone directly into a task.
-- **My Tasks**: Create, inline-edit, prioritize (`Low`, `Medium`, `High`, `Urgent`), set deadlines/reminders, filter (`All`, `Pending`, `In Progress`, `Completed`, `Overdue`, `Stuck`), search, and trigger **Smart Recovery** or **5-Min Restart** per task.
-- **Smart Recovery Loop ("I'm still stuck")**: Asks a targeted diagnostic question based on task context and past attempts, compares the new blocker against previous blockers and Personal Memory, generates a genuinely different approach + smaller steps + 5-minute micro-action (`gemma4` with `sarvam-105b` fallback), and logs recovery attempts & outcomes (`completed` / `stuck_again`).
-- **Five-Minute Restart Modal**: Circular SVG `05:00` countdown timer with Start, Pause, Reset, micro-step checklist, recovery history, completion logging (writes winning strategies to Personal Memory), and "Still stuck — try different angle" loop.
-- **Action Hub**: Execution cockpit surfacing the Next Recommended Action, Today's Priority Actions, Overdue Actions (with Deadline Rescue link), In-Progress tasks, Recovery Suggestions for stalled work, and Recently Completed items.
-- **Smart Scheduler**: Daily and Weekly time-blocked views persisted in SQLite, backend & UI overlap conflict prevention (`409 Conflict`), deadline visibility, and AI/heuristic task ordering with 1-click Auto-slot.
-- **Smart Reminders**: Create/link reminders to tasks, quick snooze presets (`+10m`, `+1h`, `Tomorrow 9 AM`), overdue detection, browser notifications while open (with an explicit notice on closed-tab browser limitations), and suggested reminders for unreminded open tasks.
+**When you want clarity across your day**
 
-### 3. Intelligence
-- **Personal Memory**: Remembers past goals, blockers, completed tasks, recovery outcomes (`worked` vs. `stalled`), and user-saved preferences/rules. Uses stemmed token + character trigram similarity (`recall()` in `routes/history.py`) to personalize new AI Coach analyses and recovery loops.
-- **Blocker History**: Searchable, filterable timeline of diagnosed goals, blocker categories, Sarvam Prism confidence tags, and languages, with per-entry deletion and clear history.
-- **Progress & Insights**: Real analytics for Task Completion Rate, Goal Completion Rate, Recovery Success Rate, 14-day completion trend chart, Common Blockers breakdown, Most Effective Strategies, and **evidence-gated Procrastination Pattern Detection** (withholds patterns and reports insufficient data until enough history exists).
+- **Action Hub** removes decision fatigue by surfacing your single Next Recommended Action, Today's Priority Actions, Overdue items, and Recovery Suggestions.
+- **Smart Scheduler** builds conflict-free Daily and Weekly time blocks (`409` overlap protection) and orders open tasks by deadline, urgency, and effort.
+- **Smart Reminders** tracks due and overdue nudges with quick snooze presets (`+10m`, `+1h`, `Tomorrow 9 AM`) and intelligent suggestions for unreminded tasks.
+- **Deadline Rescue Mode** triages looming deadlines honestly — it never promises impossible timelines, isolates critical-path steps, and tells you what to postpone.
+- **Email Assistant** drafts, translates, and saves follow-up emails for tasks you have been putting off. Nothing is ever sent automatically.
 
-### 4. Tools
-- **Deadline Rescue Mode**: Evaluates urgent or overdue deliverables against remaining work and available hours using Sarvam 105B. Gives an honest feasibility assessment (never promises impossible deadlines), isolates critical-path steps, lists items to postpone/drop, provides an immediate 10-minute action, and saves critical steps as Urgent tasks.
-- **Email Assistant**: Generates editable email drafts with tone & recipient context via Sarvam 105B, supports Mayura translation, clipboard copy, approval status tracking, and saved draft history. Never sends emails automatically.
+**Every week**
 
-### 5. Preferences, UI & Security
-- **Warm Ivory & Bold Dark UI**: `#f8f0e0` warm cream canvas, deep `#171310` collapsible sidebar & primary buttons, bold dark typography, topbar live date & overdue notification popover, and responsive mobile drawer (`Warm Ivory`, `Soft Sand`, and `Linen Cream` variants).
-- **Settings & Visitor Isolation**: Per-visitor isolation via `X-Visitor-Id` across all SQLite tables, in-memory sliding-window API rate limiting, non-destructive SQLite schema migrations, full JSON data export, memory toggle, and scoped data clearing (`history`, `memory`, or `all`).
+- **Progress & Insights** tracks real 14-day completions, goal completion rates, recovery success rates, common blockers, and most effective strategies.
+- **Procrastination Pattern Detection** only surfaces behavioural patterns (like complexity paralysis or missing deadlines) once you have enough stored history to back them up with real evidence.
+
+![Progress & Insights showing 14-day completion trend, common blockers, pattern detection, and most effective strategies](docs/insights.png)
+
+**Without typing everything yourself**
+
+- Upload a PDF, PNG, or JPG resume or document in AI Coach so your generated action plan and drafts use your real background instead of placeholders.
+- Speak naturally with **Saaras** or clean filler-free **Sarvam Dictate**.
+- Dub a short voice or video message (`.wav`, `.mp3`, `.m4a`, `.mp4`) into another Indian language in your own cloned voice via **Sarvam Content Studio**, with inline audio/video playback and download.
 
 ---
 
-## Key API Endpoints
+## Indian languages
 
-| Method & Path | Purpose |
+Pick your preferred language in **AI Coach**, **Settings**, **Deadline Rescue**, or **Email Assistant**.
+
+| Capability | Languages |
 |---|---|
-| `GET /health` | Backend health check |
-| `GET /api/dashboard`, `POST /api/dashboard/recommendation` | Overview metrics, charts, deadlines, and AI daily focus |
-| `POST /api/goals/analyze`, `POST /api/goals/resolve` | AI Coach diagnosis (105B + Prism + Memory) & fix draft |
-| `GET/POST/PATCH/DELETE /api/goals-manage...` | Goals, milestones, AI milestone planning, milestone-to-task |
-| `GET/POST/PATCH/DELETE /api/tasks...` | Tasks, priorities, deadlines, reminders, overdue status |
-| `POST /api/tasks/{id}/stuck`, `POST /api/tasks/{id}/recover`, `GET/POST /api/recovery/attempts...` | Smart Recovery Loop & 5-min restart outcome tracking |
-| `POST /api/voice/transcribe`, `/speak`, `/translate` | Saaras STT, Bulbul TTS, Mayura translation |
-| `GET/POST/PATCH/DELETE /api/schedule`, `POST /api/schedule/recommend` | Conflict-checked time blocks & AI ordering |
-| `GET/POST/DELETE /api/memory`, `GET/DELETE /api/history` | Personal Memory & Blocker History |
-| `GET /api/insights` | Completion trends, recovery stats, procrastination patterns |
-| `POST /api/rescue/analyze`, `POST /api/rescue/apply` | Deadline Rescue triage & urgent task creation |
-| `GET/POST/PATCH/DELETE /api/email/drafts...` | Email Assistant draft creation & approval |
-| `GET/PATCH /api/settings`, `GET /api/settings/export`, `DELETE /api/settings/data` | Preferences, JSON export, and scoped data clearing |
+| Goal analysis, coaching cards, drafts, plans, and UI replies | English, Tamil, Tanglish, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia |
+| Voice input (`Saaras`), filler-free voice notes (`Dictate`), spoken questions (`Bulbul`), and draft translation (`Mayura`) | All 12 languages above (`Tanglish` maps to `ta-IN` speech/TTS) |
+| Voice-cloned audio/video message dubbing (`Content Studio`) | English (`en-IN`), Tamil (`ta-IN`), Hindi (`hi-IN`), Telugu (`te-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Bengali (`bn-IN`), Marathi (`mr-IN`) |
 
 ---
 
-## Features Requiring External Integrations
+## All 9 Sarvam AI products it uses
 
-- **Background OS Push Notifications When Closed**: Browser notifications trigger while MUDICHIDU is open; closed-tab background delivery requires a Web Push VAPID server + Service Worker subscription.
-- **External Calendar Two-Way Sync**: Smart Scheduler persists time blocks locally in SQLite; syncing with Google Calendar or Outlook requires OAuth credentials and provider API setup.
-- **Direct Email Sending**: Email Assistant generates, edits, translates, and copies drafts safely; automatic sending requires SMTP/Gmail/Outlook OAuth integration.
+All Sarvam AI calls run strictly on the FastAPI backend (`backend/.env` keeps `SARVAM_API_KEY` private; zero keys ever reach the browser).
+
+| # | Sarvam Product | Model / API | Where | Why |
+|---|---|---|---|---|
+| 1 | **Sarvam 105B** | `sarvam-105b` (`/v2/chat/completions`) | `services/sarvam.py`, `routes/goals.py`, `dashboard.py`, `goals_crud.py`, `schedule.py`, `rescue.py`, `email_assistant.py`, `recovery.py` | Analyses goals, diagnoses blockers, drafts resolution plans/emails, breaks goals into milestones, triages deadlines, orders schedules, and recommends daily focus. |
+| 2 | **Token Factory** | `gemma4` (`/v2/chat/completions`) | `config.py`, `routes/recovery.py` | Generates non-repetitive 5-minute restart micro-steps and alternative approaches when a user clicks **I'm still stuck** (falls back to `sarvam-105b` if unavailable). |
+| 3 | **Sarvam Prism** | `sarvam-prism` (`/v2/systemone`) | `services/prism.py`, `routes/goals.py` | Provides an independent second-opinion blocker classification and probability score shown beside the diagnosis and saved to Blocker History. |
+| 4 | **Saaras** | `saaras:v4` (`/speech-to-text`, `codemix`) | `routes/voice.py`, `components/Voice.jsx` | Transcribes browser microphone recordings (16 kHz mono WAV) including code-mixed speech like Tanglish and Hinglish. |
+| 5 | **Bulbul** | `bulbul:v3` (`/text-to-speech`) | `routes/voice.py`, `components/Voice.jsx`, `pages/Settings.jsx` | Reads the coach's clarifying question aloud in the user's chosen language with 8 selectable voices (`shubh`, `anushka`, `abhilash`, `manisha`, `vidya`, `arya`, `karun`, `hitesh`). |
+| 6 | **Dictate** | `/v2/dictate` | `routes/voice.py`, `components/Resolve.jsx` | Turns spoken resolution notes into clean, filler-free text when answering the coach's unlocking question. |
+| 7 | **Mayura / Sarvam Translate** | `mayura:v1` (`/translate`) | `routes/voice.py`, `components/Resolve.jsx`, `pages/EmailAssistant.jsx` | Translates generated action drafts and email drafts across Indian languages in 900-character boundary-safe chunks. |
+| 8 | **Document AI** | `/doc-ai/v1/job` | `routes/document.py`, `components/DocumentUpload.jsx`, `components/Resolve.jsx` | Digitises uploaded PDF, PNG, or JPG resumes/documents into Markdown so drafts reflect your real details. |
+| 9 | **Content Studio** | `sarvamai` Dubbing API (`/dubbing`) | `routes/dub.py`, `components/DubMessage.jsx`, `components/Resolve.jsx` | Dubs a short audio or video message into another Indian language using voice cloning, polls export status cleanly, and renders an inline player + download link. |
 
 ---
 
-## Setup & Execution (Windows CMD)
+## Three rules it follows
 
-Prerequisites: Python 3.10+, Node 20+, and a Sarvam AI API key.
+- **Evidence before advice.** `friction.evidence` is verified on the backend against the exact text you wrote — if the model quotes words you didn't write, they are stripped. Procrastination pattern detection is withheld until you have enough real history (`>= 3` signals and `>= 2` matching events).
+- **Honest numbers and realistic deadlines.** Consistency scores, weekly charts, and completion rates are computed strictly from real stored SQLite timestamps — never invented. **Deadline Rescue Mode** is instructed to flag impossible deadlines (`feasible: false`) and recommend scope cuts rather than false promises.
+- **You stay in control of every action.** Drafts, action plans, emails, and dubbed voice messages are never sent automatically, and every visitor's data is isolated behind an `X-Visitor-Id` token with rate limiting (`45/min` on AI/voice routes, `240/min` on CRUD).
 
-### 1. Backend
+---
+
+## Run it
+
+You need **Python 3.10+**, **Node 20+**, and a Sarvam AI API key from `https://indus.sarvam.ai/key-management`.
+
+### Backend (Windows CMD)
 
 ```cmd
 cd backend
@@ -137,13 +114,13 @@ copy .env.example .env
 notepad .env
 ```
 
-Set `SARVAM_API_KEY=your_key_here` in `backend\.env`, then start the API server:
+Paste your `SARVAM_API_KEY` inside `backend\.env`, then start FastAPI:
 
 ```cmd
 uvicorn app.main:app --reload
 ```
 
-### 2. Frontend (second Command Prompt window)
+### Frontend (second Windows CMD window)
 
 ```cmd
 cd frontend
@@ -151,9 +128,9 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173`.
 
-### 3. Production Build & Tests
+### Tests & Production Build
 
 ```cmd
 cd backend
@@ -162,3 +139,16 @@ cd backend
 cd ..\frontend
 npm run build
 ```
+
+To run the live Sarvam integration test in `test_api.py`, set `RUN_LIVE=1` before running `pytest`.
+
+---
+
+## Privacy, limits & external integrations
+
+- **Visitor isolation:** Browser sessions generate a unique `X-Visitor-Id` in `localStorage` so different visitors on the same deployment never see each other's goals, tasks, memory, schedules, or drafts. You can export all your data as JSON or clear history/memory/workspace anytime from **Settings**.
+- **Rate limiting & safety:** Sliding-window rate limiting protects AI, voice, document, and dubbing endpoints; uploaded documents and dubbing media are capped at 5 MB.
+- **What still needs external provider setup:**
+  - **Closed-tab OS notifications:** Browser notifications trigger while MUDICHIDU is open; background alerts when closed require a Web Push VAPID server + Service Worker.
+  - **Two-way Google/Outlook Calendar sync:** Smart Scheduler persists blocks locally in SQLite; external calendar sync requires OAuth credentials.
+  - **Direct email sending:** Email Assistant creates, translates, and copies drafts locally; automated sending requires SMTP or Gmail/Outlook OAuth.

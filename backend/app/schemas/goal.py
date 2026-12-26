@@ -38,6 +38,7 @@ class GoalAnalysis(BaseModel):
 
 
 class ResolveRequest(GoalRequest):
+    document: str = Field(default="", max_length=8000)
     question: str = Field(min_length=1, max_length=500)
     answer: str = Field(min_length=1, max_length=2000)
 

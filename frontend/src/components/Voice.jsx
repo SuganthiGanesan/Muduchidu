@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Mic as MicIcon, Square, Volume2 } from "lucide-react";
 import { speakText, transcribeAudio } from "../api";
 
-// Convert browser recording to 16 kHz mono WAV for Sarvam Saaras.
+// Convert browser recording to 16 kHz mono WAV for Sarvam Saaras / Dictate.
 async function toWav(blob) {
   const context = new AudioContext();
   const decoded = await context.decodeAudioData(await blob.arrayBuffer());
@@ -31,7 +31,7 @@ async function toWav(blob) {
   return new Blob([view], { type: "audio/wav" });
 }
 
-export function Mic({ onText, label = "Voice input" }) {
+export function Mic({ onText, path = "/api/voice/transcribe", label = "Voice input" }) {
   const recorder = useRef(null);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
@@ -52,7 +52,7 @@ export function Mic({ onText, label = "Voice input" }) {
         try {
           const form = new FormData();
           form.append("file", await toWav(new Blob(chunks)), "speech.wav");
-          const data = await transcribeAudio(form);
+          const data = await transcribeAudio(form, path);
           if (data?.text) onText(data.text);
         } catch (e) {
           setError(e.message);

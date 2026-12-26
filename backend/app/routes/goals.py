@@ -49,6 +49,7 @@ async def resolve_goal(payload: ResolveRequest, visitor_id: str = Depends(get_vi
             payload.question,
             payload.answer,
             payload.language,
+            payload.document,
         )
     except sarvam.SarvamError as e:
         raise HTTPException(e.status, str(e))
