@@ -1,16 +1,124 @@
-async function post(path, body) {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+const VISITOR_KEY = "mudichidu_visitor_id";
+
+export function getVisitorId() {
+  let id = localStorage.getItem(VISITOR_KEY);
+  if (!id || !/^[a-zA-Z0-9_-]{3,64}$/.test(id)) {
+    const rand =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+        : Math.random().toString(36).slice(2, 14) + Date.now().toString(36);
+    id = `v_${rand}`;
+    localStorage.setItem(VISITOR_KEY, id);
+  }
+  return id;
+}
+
+export async function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set("X-Visitor-Id", getVisitorId());
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  const res = await fetch(path, { ...options, headers });
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("audio/")) {
+    if (!res.ok) throw new Error("Voice request failed.");
+    return res.blob();
+  }
   const data = await res.json().catch(() => null);
-  if (!res.ok || !data) {
+  if (!res.ok) {
     const detail = typeof data?.detail === "string" ? data.detail : null;
     throw new Error(detail || "Request failed. Check that the backend is running.");
   }
   return data;
 }
 
-export const analyzeGoal = (goal, language) => post("/api/goals/analyze", { goal, language });
-export const resolveGoal = (body) => post("/api/goals/resolve", body);
+const jsonReq = (path, method, body) =>
+  apiFetch(path, { method, body: body !== undefined ? JSON.stringify(body) : undefined });
+
+export const LANGUAGES = [
+  "English", "Tamil", "Tanglish", "Hindi", "Telugu", "Kannada", "Malayalam",
+  "Bengali", "Marathi", "Gujarati", "Punjabi", "Odia",
+];
+
+// Dashboard
+export const getDashboard = () => apiFetch("/api/dashboard");
+export const getDailyRecommendation = (language = "English") =>
+  jsonReq("/api/dashboard/recommendation", "POST", { language });
+
+// AI Coach
+export const analyzeGoal = (goal, language = "English", struggle = "") =>
+  jsonReq("/api/goals/analyze", "POST", { goal, language, struggle });
+export const resolveGoal = (body) => jsonReq("/api/goals/resolve", "POST", body);
+
+// Goals & Milestones
+export const getGoals = () => apiFetch("/api/goals-manage");
+export const createGoal = (body) => jsonReq("/api/goals-manage", "POST", body);
+export const updateGoal = (id, body) => jsonReq(`/api/goals-manage/${id}`, "PATCH", body);
+export const deleteGoal = (id) => apiFetch(`/api/goals-manage/${id}`, { method: "DELETE" });
+export const addMilestone = (goalId, title) =>
+  jsonReq(`/api/goals-manage/${goalId}/milestones`, "POST", { title });
+export const updateMilestone = (goalId, mid, body) =>
+  jsonReq(`/api/goals-manage/${goalId}/milestones/${mid}`, "PATCH", body);
+export const deleteMilestone = (goalId, mid) =>
+  apiFetch(`/api/goals-manage/${goalId}/milestones/${mid}`, { method: "DELETE" });
+export const milestoneToTask = (goalId, mid) =>
+  jsonReq(`/api/goals-manage/${goalId}/milestones/${mid}/to-task`, "POST", {});
+export const generateGoalPlan = (goalId, language = "English", save = true) =>
+  jsonReq(`/api/goals-manage/${goalId}/generate-plan`, "POST", { language, save });
+
+// Tasks & Recovery
+export const getTasks = () => apiFetch("/api/tasks");
+export const createTask = (body) => jsonReq("/api/tasks", "POST", body);
+export const updateTask = (id, body) => jsonReq(`/api/tasks/${id}`, "PATCH", body);
+export const deleteTask = (id) => apiFetch(`/api/tasks/${id}`, { method: "DELETE" });
+export const askStuckQuestion = (taskId) => jsonReq(`/api/tasks/${taskId}/stuck`, "POST");
+export const recoverTask = (taskId, body) => jsonReq(`/api/tasks/${taskId}/recover`, "POST", body);
+export const getRecoveryAttempts = () => apiFetch("/api/recovery/attempts");
+export const recordRecoveryOutcome = (attemptId, body) =>
+  jsonReq(`/api/recovery/attempts/${attemptId}/outcome`, "POST", body);
+
+// Scheduler
+export const getSchedule = (date) =>
+  apiFetch(date ? `/api/schedule?date=${encodeURIComponent(date)}` : "/api/schedule");
+export const createScheduleBlock = (body) => jsonReq("/api/schedule", "POST", body);
+export const updateScheduleBlock = (id, body) => jsonReq(`/api/schedule/${id}`, "PATCH", body);
+export const deleteScheduleBlock = (id) => apiFetch(`/api/schedule/${id}`, { method: "DELETE" });
+export const recommendSchedule = (language = "English") =>
+  jsonReq("/api/schedule/recommend", "POST", { language });
+
+// Memory, History, Insights
+export const getMemory = () => apiFetch("/api/memory");
+export const addMemoryItem = (body) => jsonReq("/api/memory", "POST", body);
+export const deleteMemoryItem = (id) => apiFetch(`/api/memory/${id}`, { method: "DELETE" });
+export const clearMemoryItems = () => apiFetch("/api/memory", { method: "DELETE" });
+
+export const getHistory = (blocker = "") =>
+  apiFetch(blocker ? `/api/history?blocker=${encodeURIComponent(blocker)}` : "/api/history");
+export const deleteHistoryItem = (id) => apiFetch(`/api/history/${id}`, { method: "DELETE" });
+export const clearHistoryItems = () => apiFetch("/api/history", { method: "DELETE" });
+
+export const getInsights = () => apiFetch("/api/insights");
+
+// Tools: Deadline Rescue & Email Assistant
+export const analyzeRescue = (body) => jsonReq("/api/rescue/analyze", "POST", body);
+export const applyRescue = (body) => jsonReq("/api/rescue/apply", "POST", body);
+
+export const getEmailDrafts = () => apiFetch("/api/email/drafts");
+export const createEmailDraft = (body) => jsonReq("/api/email/draft", "POST", body);
+export const updateEmailDraft = (id, body) => jsonReq(`/api/email/drafts/${id}`, "PATCH", body);
+export const deleteEmailDraft = (id) => apiFetch(`/api/email/drafts/${id}`, { method: "DELETE" });
+
+// Settings & Voice
+export const getSettings = () => apiFetch("/api/settings");
+export const updateSettings = (body) => jsonReq("/api/settings", "PATCH", body);
+export const exportVisitorData = () => apiFetch("/api/settings/export");
+export const clearVisitorData = (scope) =>
+  apiFetch(`/api/settings/data?scope=${encodeURIComponent(scope)}`, { method: "DELETE" });
+
+export const transcribeAudio = (formData) =>
+  apiFetch("/api/voice/transcribe", { method: "POST", body: formData });
+export const speakText = (text, language = "English", speaker = "shubh") =>
+  jsonReq("/api/voice/speak", "POST", { text, language, speaker });
+export const translateText = (text, language) =>
+  jsonReq("/api/voice/translate", "POST", { text, language });

@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
+import { Mic as MicIcon, Square, Volume2 } from "lucide-react";
+import { speakText, transcribeAudio } from "../api";
 
-// Convert the browser recording to 16 kHz mono WAV.
+// Convert browser recording to 16 kHz mono WAV for Sarvam Saaras.
 async function toWav(blob) {
   const context = new AudioContext();
   const decoded = await context.decodeAudioData(await blob.arrayBuffer());
@@ -13,28 +15,29 @@ async function toWav(blob) {
   const samples = (await offline.startRendering()).getChannelData(0);
   const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
   const text = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
-  text(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, 16000, true); view.setUint32(28, 32000, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data");
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 16000, true);
+  view.setUint32(28, 32000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
   view.setUint32(40, samples.length * 2, true);
   samples.forEach((s, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
   return new Blob([view], { type: "audio/wav" });
 }
 
-async function check(res) {
-  if (res.ok) return res;
-  const data = await res.json().catch(() => null);
-  throw new Error(data?.detail || "Voice request failed.");
-}
-
-export function Mic({ onText }) {
+export function Mic({ onText, label = "Voice input" }) {
   const recorder = useRef(null);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
 
   async function toggle() {
-    if (status === "recording") return recorder.current.stop();
+    if (status === "recording") return recorder.current?.stop();
     setError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -49,8 +52,8 @@ export function Mic({ onText }) {
         try {
           const form = new FormData();
           form.append("file", await toWav(new Blob(chunks)), "speech.wav");
-          const res = await check(await fetch("/api/voice/transcribe", { method: "POST", body: form }));
-          onText((await res.json()).text);
+          const data = await transcribeAudio(form);
+          if (data?.text) onText(data.text);
         } catch (e) {
           setError(e.message);
         }
@@ -65,16 +68,35 @@ export function Mic({ onText }) {
   }
 
   return (
-    <div>
-      <button type="button" className="btn" disabled={status === "busy"} onClick={toggle}>
-        {status === "recording" ? "Stop" : status === "busy" ? "Listening..." : "Speak"}
+    <div className="inline-flex flex-col items-start">
+      <button
+        type="button"
+        className={`btn btn-sm ${status === "recording" ? "btn-danger" : "btn-secondary"}`}
+        disabled={status === "busy"}
+        onClick={toggle}
+      >
+        {status === "recording" ? (
+          <>
+            <Square size={12} /> Stop recording
+          </>
+        ) : status === "busy" ? (
+          "Transcribing..."
+        ) : (
+          <>
+            <MicIcon size={13} /> {label}
+          </>
+        )}
       </button>
-      {error && <p role="alert" className="mt-2 text-rose-300">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-1.5 text-xs text-rose-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
-export function Speak({ text, language }) {
+export function Speak({ text, language = "English", speaker = "shubh", label = "Hear question" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -82,12 +104,8 @@ export function Speak({ text, language }) {
     setBusy(true);
     setError("");
     try {
-      const res = await check(await fetch("/api/voice/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, language }),
-      }));
-      await new Audio(URL.createObjectURL(await res.blob())).play();
+      const blob = await speakText(text, language, speaker);
+      await new Audio(URL.createObjectURL(blob)).play();
     } catch (e) {
       setError(e.message);
     }
@@ -96,10 +114,14 @@ export function Speak({ text, language }) {
 
   return (
     <div className="mt-3">
-      <button type="button" className="btn" disabled={busy} onClick={play}>
-        {busy ? "Loading voice..." : "Hear question"}
+      <button type="button" className="btn btn-sm btn-secondary" disabled={busy} onClick={play}>
+        <Volume2 size={13} /> {busy ? "Loading voice..." : label}
       </button>
-      {error && <p role="alert" className="mt-2 text-rose-300">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-1.5 text-xs text-rose-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

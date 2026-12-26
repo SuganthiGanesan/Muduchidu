@@ -1,0 +1,194 @@
+import { useState } from "react";
+import { Download, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { clearVisitorData, exportVisitorData, getVisitorId, LANGUAGES, updateSettings } from "../api";
+
+const SPEAKERS = ["shubh", "anushka", "abhilash", "manisha", "vidya", "arya", "karun", "hitesh"];
+
+export default function Settings({ settings, onSettingsUpdated }) {
+  const initialTheme = ["warm-ivory", "soft-sand", "linen-cream"].includes(settings?.theme_variant)
+    ? settings.theme_variant
+    : "warm-ivory";
+
+  const [form, setForm] = useState({
+    display_name: settings?.display_name || "Explorer",
+    preferred_language: settings?.preferred_language || "English",
+    voice_auto_speak: Boolean(settings?.voice_auto_speak),
+    voice_speaker: settings?.voice_speaker || "shubh",
+    browser_notifications: settings?.browser_notifications ?? true,
+    memory_enabled: settings?.memory_enabled ?? true,
+    theme_variant: initialTheme,
+  });
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+
+  async function handleSave(e) {
+    e.preventDefault();
+    setSaving(true);
+    setStatus("");
+    setError("");
+    try {
+      const updated = await updateSettings(form);
+      if (onSettingsUpdated) onSettingsUpdated(updated);
+      setStatus("Preferences saved.");
+    } catch (e2) {
+      setError(e2.message);
+    }
+    setSaving(false);
+  }
+
+  async function handleExport() {
+    try {
+      const data = await exportVisitorData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mudichidu-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("Exported workspace data as JSON.");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function handleClear(scope, label) {
+    if (!window.confirm(`Are you sure you want to clear ${label}? This cannot be undone.`)) return;
+    try {
+      await clearVisitorData(scope);
+      setStatus(`Cleared ${label}.`);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  return (
+    <section className="space-y-6">
+      <div className="page-header">
+        <div>
+          <p className="eyebrow">
+            <span className="eyebrow-dot" /> PREFERENCES · WORKSPACE SETTINGS
+          </p>
+          <h1 className="page-title">Settings</h1>
+          <p className="page-subtitle">
+            Customize your language, voice output, memory controls, warm ivory theme tone, and isolated visitor data.
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSave} className="panel space-y-5 max-w-3xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="field-label" htmlFor="set-name">Display name</label>
+            <input
+              id="set-name"
+              className="field"
+              maxLength={80}
+              value={form.display_name}
+              onChange={(e) => setForm({ ...form, display_name: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="set-lang">Preferred language</label>
+            <select
+              id="set-lang"
+              className="field"
+              value={form.preferred_language}
+              onChange={(e) => setForm({ ...form, preferred_language: e.target.value })}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="set-speaker">Bulbul TTS Voice</label>
+            <select
+              id="set-speaker"
+              className="field capitalize"
+              value={form.voice_speaker}
+              onChange={(e) => setForm({ ...form, voice_speaker: e.target.value })}
+            >
+              {SPEAKERS.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="set-theme">Background shade</label>
+            <select
+              id="set-theme"
+              className="field"
+              value={form.theme_variant}
+              onChange={(e) => setForm({ ...form, theme_variant: e.target.value })}
+            >
+              <option value="warm-ivory">Warm Ivory #F8F0E0 (Default)</option>
+              <option value="soft-sand">Soft Sand #F2E7D3</option>
+              <option value="linen-cream">Linen Cream #FCF7EC</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-3 pt-2 border-t border-[var(--line)]">
+          <label className="flex items-center justify-between gap-3 text-xs text-[var(--text)] cursor-pointer">
+            <span>Enable Personal Memory recall in AI Coach &amp; Recovery</span>
+            <input
+              type="checkbox"
+              checked={form.memory_enabled}
+              onChange={(e) => setForm({ ...form, memory_enabled: e.target.checked })}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-xs text-[var(--text)] cursor-pointer">
+            <span>Enable browser reminder notifications when app is open</span>
+            <input
+              type="checkbox"
+              checked={form.browser_notifications}
+              onChange={(e) => setForm({ ...form, browser_notifications: e.target.checked })}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-xs text-[var(--text)] cursor-pointer">
+            <span>Prefer voice-first coaching responses</span>
+            <input
+              type="checkbox"
+              checked={form.voice_auto_speak}
+              onChange={(e) => setForm({ ...form, voice_auto_speak: e.target.checked })}
+            />
+          </label>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button type="submit" className="btn btn-sm" disabled={saving}>
+            <Save size={14} /> {saving ? "Saving..." : "Save Preferences"}
+          </button>
+          {status && <span role="status" className="text-xs font-medium text-emerald-700">{status}</span>}
+          {error && <span role="alert" className="error-text">{error}</span>}
+        </div>
+      </form>
+
+      <div className="card space-y-4 max-w-3xl">
+        <div className="flex items-center gap-2">
+          <ShieldCheck size={17} className="text-emerald-700" />
+          <h2 className="section-title">Visitor Isolation &amp; Data Management</h2>
+        </div>
+        <p className="text-xs text-[var(--muted)]">
+          Your workspace data is isolated under visitor ID <code className="text-orange-700 font-semibold">{getVisitorId()}</code> so other visitors cannot access your tasks, goals, or memory.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-secondary btn-sm" onClick={handleExport}>
+            <Download size={13} /> Export My Data (JSON)
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => handleClear("history", "blocker history")}>
+            <Trash2 size={13} /> Clear Blocker History
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => handleClear("memory", "personal memory notes")}>
+            <Trash2 size={13} /> Clear Memory Notes
+          </button>
+          <button className="btn btn-danger btn-sm" onClick={() => handleClear("all", "all workspace data")}>
+            <Trash2 size={13} /> Reset Workspace
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

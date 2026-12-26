@@ -16,6 +16,7 @@ CODES = {"English": "en-IN", "Tamil": "ta-IN", "Tanglish": "ta-IN", "Hindi": "hi
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2500)
     language: Language = "English"
+    speaker: str = "shubh"
 
 
 async def call(path: str, **kwargs):
@@ -43,7 +44,7 @@ async def transcribe(file: UploadFile):
 @router.post("/speak")
 async def speak(payload: SpeakRequest):
     data = await call("/text-to-speech", json={
-        "text": payload.text, "model": "bulbul:v3", "speaker": "shubh",
+        "text": payload.text, "model": "bulbul:v3", "speaker": payload.speaker or "shubh",
         "target_language_code": CODES[payload.language]})
     return Response(base64.b64decode(data["audios"][0]), media_type="audio/wav")
 

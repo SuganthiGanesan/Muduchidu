@@ -1,14 +1,34 @@
 from fastapi import FastAPI
 
-from app.routes.history import router as history_router
-from app.routes.recovery import router as recovery_router
-from app.routes.tasks import router as task_router
+from app.routes.dashboard import router as dashboard_router
+from app.routes.email_assistant import router as email_router
 from app.routes.goals import router
+from app.routes.goals_crud import router as goals_crud_router
+from app.routes.history import router as history_router
+from app.routes.insights import router as insights_router
+from app.routes.memory import router as memory_router
+from app.routes.recovery import recovery_router, router as recovery_router_tasks
+from app.routes.rescue import router as rescue_router
+from app.routes.schedule import router as schedule_router
+from app.routes.settings import router as settings_router
+from app.routes.tasks import router as task_router
 from app.routes.voice import router as voice_router
+from app.security import rate_limit_middleware
 
 app = FastAPI(title="MUDICHIDU")
+app.middleware("http")(rate_limit_middleware)
+
 app.include_router(router)
 app.include_router(voice_router)
 app.include_router(task_router)
+app.include_router(recovery_router_tasks)
 app.include_router(recovery_router)
 app.include_router(history_router)
+app.include_router(dashboard_router)
+app.include_router(goals_crud_router)
+app.include_router(memory_router)
+app.include_router(insights_router)
+app.include_router(schedule_router)
+app.include_router(rescue_router)
+app.include_router(email_router)
+app.include_router(settings_router)

@@ -8,7 +8,7 @@ from app.services import sarvam
 def test_recovery_loop(monkeypatch, tmp_path):
     monkeypatch.setattr(tasks, "DB", tmp_path / "t.db")
 
-    async def fake(system, user, model):
+    async def fake(system, user, model, **kwargs):
         if "question" in model.model_fields:
             return model(question="What stopped you?")
         return model(blocker="no time", same_blocker=False, action="Open one job site",
