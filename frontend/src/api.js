@@ -1,4 +1,5 @@
 const VISITOR_KEY = "mudichidu_visitor_id";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 export function getVisitorId() {
   let id = localStorage.getItem(VISITOR_KEY);
@@ -19,7 +20,7 @@ export async function apiFetch(path, options = {}) {
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(path, { ...options, headers });
+const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("audio/")) {
     if (!res.ok) throw new Error("Voice request failed.");
