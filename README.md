@@ -29,7 +29,7 @@
 <p align="center">
   <img alt="React 19 + Vite" src="https://img.shields.io/badge/React_19-Vite_6-171310?logo=react&logoColor=61DAFB" />
   <img alt="FastAPI + SQLite" src="https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white" />
-  <img alt="21 tests passing" src="https://img.shields.io/badge/pytest-21_passing-0F8A5F" />
+  <img alt="24 tests passing" src="https://img.shields.io/badge/pytest-24_passing-0F8A5F" />
   <img alt="12 Indian languages" src="https://img.shields.io/badge/languages-12_supported-C94B10" />
   <img alt="Live on Vercel" src="https://img.shields.io/badge/Vercel-live-000000?logo=vercel&logoColor=white" />
 </p>
@@ -55,6 +55,7 @@ In reality, people rarely avoid tasks because they forgot — they stall because
 
 | | |
 | --- | --- |
+| 💬 **Chat Assistant (One box for everything)** | Ask questions about your workspace or say *"Add a task..."*, *"Create a goal..."*, *"Remind me..."*, or *"Schedule 10–11am"* — and it executes real actions with conflict checks. |
 | 🧠 **Blocker diagnosis** | Type or speak what you're putting off (including Tanglish). MUDICHIDU quotes your own words as evidence and names the blocker with **Sarvam 105B** + **Sarvam Prism**. |
 | 🔁 **Smart recovery loop** | Stuck again? Tap **I'm still stuck**. Instead of repeating old tips, **Token Factory (`gemma4`)** checks past attempts and switches to a genuinely different angle. |
 | ⏱️ **Five-minute restart** | Launches a circular 5:00 countdown timer with micro-steps you can hear read aloud by **Bulbul**, then logs whether the restart worked. |
@@ -103,7 +104,7 @@ Every AI capability in MUDICHIDU is powered by Sarvam AI, and every request logs
 
 | Product | What it does in MUDICHIDU | Code |
 | --- | --- | --- |
-| **Sarvam 105B** | Diagnoses blockers, writes action plans/drafts/emails, breaks goals into milestones, triages deadlines, orders schedules, recommends daily focus | [`sarvam.py`](backend/app/services/sarvam.py) [`goals.py`](backend/app/routes/goals.py) [`dashboard.py`](backend/app/routes/dashboard.py) [`goals_crud.py`](backend/app/routes/goals_crud.py) [`rescue.py`](backend/app/routes/rescue.py) [`email_assistant.py`](backend/app/routes/email_assistant.py) |
+| **Sarvam 105B** | Diagnoses blockers, powers the action-executing **Chat Assistant**, writes plans/drafts/emails, breaks goals into milestones, triages deadlines, orders schedules, recommends daily focus | [`sarvam.py`](backend/app/services/sarvam.py) [`chat.py`](backend/app/routes/chat.py) [`goals.py`](backend/app/routes/goals.py) [`dashboard.py`](backend/app/routes/dashboard.py) [`goals_crud.py`](backend/app/routes/goals_crud.py) [`rescue.py`](backend/app/routes/rescue.py) [`email_assistant.py`](backend/app/routes/email_assistant.py) |
 | **Token Factory (`gemma4`)** | Generates non-repetitive 5-minute restart micro-steps and alternative approaches when stuck (falls back to `sarvam-105b`) | [`config.py`](backend/app/config.py) [`recovery.py`](backend/app/routes/recovery.py) |
 | **Sarvam Prism** | Independent second-opinion blocker classifier with confidence probability stored in Blocker History | [`prism.py`](backend/app/services/prism.py) [`goals.py`](backend/app/routes/goals.py) |
 | **Saaras (`v4`)** | Transcribes browser microphone audio (16 kHz mono WAV) including Tanglish & code-mixed speech | [`voice.py`](backend/app/routes/voice.py) [`Voice.jsx`](frontend/src/components/Voice.jsx) |
@@ -115,7 +116,7 @@ Every AI capability in MUDICHIDU is powered by Sarvam AI, and every request logs
 | **Voice Agents** | Live spoken coaching call via `sarvam-conv-ai-sdk` with key-safe backend proxy | [`coach.py`](backend/app/routes/coach.py) [`VoiceCoach.jsx`](frontend/src/components/VoiceCoach.jsx) |
 | **Cowork (Managed Agents)** | Autonomous weekly review agent (`mudichidu-weekly-review`) that summarises tasks & blockers | [`review.py`](backend/app/routes/review.py) [`WeeklyReview.jsx`](frontend/src/components/WeeklyReview.jsx) |
 
-**Checked live and in tests:** `pytest` runs **21 automated unit/integration tests** (covering API validation, Document AI zip parsing, Dubbing export polling, Cowork streaming, visitor isolation, SQLite migration safety, schedule conflicts, and recovery outcomes), plus a live Sarvam endpoint test gated by `RUN_LIVE=1`.
+**Checked live and in tests:** `pytest` runs **24 automated unit/integration tests** (covering API validation, Chat Assistant actions & conflicts, Document AI zip parsing, Dubbing export polling, Cowork streaming, visitor isolation, SQLite migration safety, schedule conflicts, and recovery outcomes), plus a live Sarvam endpoint test gated by `RUN_LIVE=1`.
 
 **Supported languages (12):** English, Tamil, Tanglish, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, and Odia (`Content Studio` dubbing supports 8 `*-IN` language codes: `en-IN`, `ta-IN`, `hi-IN`, `te-IN`, `kn-IN`, `ml-IN`, `bn-IN`, `mr-IN`).
 
@@ -201,7 +202,7 @@ Open `http://localhost:5173`.
 ## Quality
 
 ```cmd
-cd backend && .venv\Scripts\python.exe -m pytest    # 21 passed, 1 live test skipped unless RUN_LIVE=1
+cd backend && .venv\Scripts\python.exe -m pytest    # 24 passed, 1 live test skipped unless RUN_LIVE=1
 cd frontend && npm run build                        # Production Vite bundle check
 ```
 

@@ -82,3 +82,34 @@ class DailyRecommendationOut(BaseModel):
 class ScheduleRecommendOut(BaseModel):
     ordered_task_ids: list[int]
     rationale: str
+
+
+class ChatAction(BaseModel):
+    type: Literal[
+        "create_task",
+        "complete_task",
+        "create_goal",
+        "schedule_block",
+        "set_reminder",
+        "save_memory",
+    ]
+    title: str = ""
+    description: str = ""
+    priority: Literal["Low", "Medium", "High", "Urgent"] = "Medium"
+    task_id: int | None = None
+    due_at: str | None = None
+    remind_at: str | None = None
+    target_date: str | None = None
+    milestones: list[str] = Field(default_factory=list)
+    block_date: str | None = None
+    start_time: str | None = None
+    end_time: str | None = None
+    kind: Literal["worked", "failed", "preference", "note"] = "note"
+    content: str = ""
+
+
+class ChatReplyOut(BaseModel):
+    reply: str = Field(min_length=1)
+    actions: list[ChatAction] = Field(default_factory=list)
+    suggested_followups: list[str] = Field(default_factory=list)
+    navigate_to: str = ""

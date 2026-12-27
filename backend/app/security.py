@@ -20,6 +20,7 @@ AI_PREFIXES = (
     "/api/dub",
     "/api/document/",
     "/api/sarvam/",
+    "/api/chat",
 )
 
 

@@ -52,6 +52,12 @@ export const analyzeGoal = (goal, language = "English", struggle = "") =>
   jsonReq("/api/goals/analyze", "POST", { goal, language, struggle });
 export const resolveGoal = (body) => jsonReq("/api/goals/resolve", "POST", body);
 
+// Chat Assistant
+export const getChatHistory = () => apiFetch("/api/chat");
+export const sendChatMessage = (message, language = "English") =>
+  jsonReq("/api/chat", "POST", { message, language });
+export const clearChatHistory = () => apiFetch("/api/chat", { method: "DELETE" });
+
 // Goals & Milestones
 export const getGoals = () => apiFetch("/api/goals-manage");
 export const createGoal = (body) => jsonReq("/api/goals-manage", "POST", body);

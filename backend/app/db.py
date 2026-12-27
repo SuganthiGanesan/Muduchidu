@@ -165,6 +165,16 @@ def ensure_schema(con: sqlite3.Connection) -> None:
         updated_at text not null default ''
     )""")
 
+    con.execute("""create table if not exists chat_messages (
+        id integer primary key,
+        visitor_id text not null default 'default',
+        role text not null,
+        content text not null,
+        actions_json text not null default '[]',
+        trace_json text not null default '[]',
+        created_at text not null default ''
+    )""")
+
 
 def run(sql: str, args=(), db_path: Path | None = None):
     """Execute a SQL statement with automatic schema initialization and return (rows, rowcount)."""

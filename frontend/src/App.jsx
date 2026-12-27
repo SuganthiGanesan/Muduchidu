@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity, BarChart3, Bell, Brain, CalendarDays, ChevronRight, Command,
   Flame, History as HistoryIcon, LayoutDashboard, ListTodo, Mail, Menu,
-  MessageCircle, PanelLeftClose, Settings as SettingsIcon, Target, Zap,
+  MessageCircle, MessageSquareText, PanelLeftClose, Settings as SettingsIcon, Target, X, Zap,
 } from "lucide-react";
 import { getCapabilities, getSettings, getTasks } from "./api";
+import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
 import ActionHub from "./pages/ActionHub";
+import ChatAssistant from "./pages/ChatAssistant";
 import Coach from "./pages/Coach";
 import Dashboard from "./pages/Dashboard";
 import DeadlineRescue from "./pages/DeadlineRescue";
@@ -26,6 +28,7 @@ const NAV_GROUPS = [
     items: [
       { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
       { id: "coach", label: "AI Coach", icon: MessageCircle },
+      { id: "chat", label: "Chat Assistant", icon: MessageSquareText },
     ],
   },
   {
@@ -68,6 +71,7 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [stackOpen, setStackOpen] = useState(false);
+  const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
   const [sampleGoal, setSampleGoal] = useState(null);
   const [restartSession, setRestartSession] = useState(null);
@@ -144,6 +148,14 @@ export default function App() {
             onNavigate={navigateTo}
             sampleGoal={sampleGoal}
             onClearSample={() => setSampleGoal(null)}
+          />
+        );
+      case "chat":
+        return (
+          <ChatAssistant
+            settings={settings}
+            onNavigate={navigateTo}
+            onDataChanged={() => getTasks().then(setTasks).catch(() => {})}
           />
         );
       case "goals":
@@ -360,6 +372,61 @@ export default function App() {
           navigateTo("tasks");
         }}
       />
+
+      {view !== "chat" && (
+        <button
+          type="button"
+          aria-label="Open Chat Assistant"
+          onClick={() => setChatDrawerOpen(true)}
+          className="fixed bottom-5 right-5 z-40 btn shadow-2xl !rounded-full !px-5 !min-h-11"
+        >
+          <MessageSquareText size={16} /> Ask Assistant
+        </button>
+      )}
+
+      {chatDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
+          <div className="w-full max-w-lg h-full bg-[var(--bg)] border-l border-[var(--line-strong)] p-5 flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--line)]">
+              <div>
+                <p className="pixel !text-[var(--orange-strong)]">QUICK ASSISTANT</p>
+                <h2 className="section-title">Ask, add task, or schedule</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setChatDrawerOpen(false);
+                    navigateTo("chat");
+                  }}
+                >
+                  Full view
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Close quick assistant"
+                  onClick={() => setChatDrawerOpen(false)}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <ChatPanel
+                compact
+                settings={settings}
+                onNavigate={(v) => {
+                  setChatDrawerOpen(false);
+                  navigateTo(v);
+                }}
+                onDataChanged={() => getTasks().then(setTasks).catch(() => {})}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

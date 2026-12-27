@@ -76,6 +76,7 @@ def export_data(visitor_id: str = Depends(get_visitor_id)):
         "memory_items": run("select * from memory_items where visitor_id = ?", (visitor_id,))[0],
         "schedule_blocks": run("select * from schedule_blocks where visitor_id = ?", (visitor_id,))[0],
         "email_drafts": run("select * from email_drafts where visitor_id = ?", (visitor_id,))[0],
+        "chat_messages": run("select * from chat_messages where visitor_id = ?", (visitor_id,))[0],
     }
 
 
@@ -89,6 +90,6 @@ def clear_data(
     if scope in ("memory", "all"):
         run("delete from memory_items where visitor_id = ?", (visitor_id,))
     if scope == "all":
-        for table in ("milestones", "goals", "recovery_attempts", "schedule_blocks", "email_drafts", "tasks"):
+        for table in ("milestones", "goals", "recovery_attempts", "schedule_blocks", "email_drafts", "chat_messages", "tasks"):
             run(f"delete from {table} where visitor_id = ?", (visitor_id,))
     return {"ok": True, "scope": scope}
