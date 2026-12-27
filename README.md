@@ -197,7 +197,21 @@ Open `http://localhost:5173`.
 | `SARVAM_API_KEY` | Yes | Goal diagnosis, Prism, Saaras, Bulbul, Dictate, Mayura, Document AI, Dubbing, Gemma 4 restarts & Cowork |
 | `SARVAM_AGENT_API_KEY`, `SARVAM_AGENT_ORG_ID`, `SARVAM_AGENT_WORKSPACE_ID`, `SARVAM_AGENT_APP_ID` | Optional | Live spoken **Sarvam Voice Agent** call in AI Coach |
 | `SARVAM_COWORK_AGENT_ID` | Optional | Reuses an existing Cowork agent ID (auto-created on first review if omitted) |
-| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS origins for split frontend/backend hosting (defaults to `*`) |
+| `ALLOWED_ORIGINS` | Optional | Comma-separated CORS origins for split frontend/backend hosting (defaults to `*`, e.g. `https://muduchidu.vercel.app`) |
+| `MUDICHIDU_DB_PATH` | Optional | Custom SQLite path (e.g. `/var/data/mudichidu.db` on a Render persistent disk) |
+
+## Deploy on Render (Backend) + Vercel (Frontend)
+
+1. **Backend on Render** (using [`render.yaml`](render.yaml)):
+   - Root Directory: `backend`
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Health Check Path: `/api/health`
+   - Environment Variables: `SARVAM_API_KEY`, `ALLOWED_ORIGINS=https://muduchidu.vercel.app` (plus optional `SARVAM_AGENT_*` and `MUDICHIDU_DB_PATH=/var/data/mudichidu.db` if using a Render disk).
+2. **Frontend on Vercel** (using [`frontend/vercel.json`](frontend/vercel.json)):
+   - Root Directory: `frontend`
+   - Framework Preset: `Vite` (`npm run build` → `dist`)
+   - Environment Variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (no trailing slash) — then click **Redeploy** so Vite bakes it into the build.
 
 ## Quality
 

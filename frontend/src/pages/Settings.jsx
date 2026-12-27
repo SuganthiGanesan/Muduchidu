@@ -1,17 +1,27 @@
-import { useState } from "react";
-import { Download, Save, ShieldCheck, Trash2 } from "lucide-react";
-import { clearVisitorData, exportVisitorData, getVisitorId, LANGUAGES, updateSettings } from "../api";
+import { useEffect, useState } from "react";
+import { Download, LogIn, LogOut, Save, ShieldCheck, Trash2, UserCheck } from "lucide-react";
+import {
+  clearVisitorData, exportVisitorData, getVisitorId, LANGUAGES,
+  setAuthSession, getAuthToken, updateProfile, updateSettings,
+} from "../api";
 
 const SPEAKERS = ["shubh", "ritu", "priya", "neha", "rahul", "pooja", "simran", "kavya"];
 
-export default function Settings({ settings, onSettingsUpdated }) {
+export default function Settings({
+  settings,
+  onSettingsUpdated,
+  authUser,
+  onOpenAuth,
+  onLogout,
+  onUserUpdated,
+}) {
   const initialTheme = ["warm-ivory", "soft-sand", "linen-cream"].includes(settings?.theme_variant)
     ? settings.theme_variant
     : "warm-ivory";
 
   const [form, setForm] = useState({
-    display_name: settings?.display_name || "Explorer",
-    preferred_language: settings?.preferred_language || "English",
+    display_name: settings?.display_name || authUser?.name || "Explorer",
+    preferred_language: settings?.preferred_language || authUser?.preferred_language || "English",
     voice_auto_speak: Boolean(settings?.voice_auto_speak),
     voice_speaker: settings?.voice_speaker || "shubh",
     browser_notifications: settings?.browser_notifications ?? true,
@@ -22,6 +32,21 @@ export default function Settings({ settings, onSettingsUpdated }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!settings) return;
+    setForm({
+      display_name: settings.display_name || authUser?.name || "Explorer",
+      preferred_language: settings.preferred_language || authUser?.preferred_language || "English",
+      voice_auto_speak: Boolean(settings.voice_auto_speak),
+      voice_speaker: settings.voice_speaker || "shubh",
+      browser_notifications: settings.browser_notifications ?? true,
+      memory_enabled: settings.memory_enabled ?? true,
+      theme_variant: ["warm-ivory", "soft-sand", "linen-cream"].includes(settings.theme_variant)
+        ? settings.theme_variant
+        : "warm-ivory",
+    });
+  }, [settings, authUser?.name, authUser?.preferred_language]);
+
   async function handleSave(e) {
     e.preventDefault();
     setSaving(true);
@@ -30,6 +55,16 @@ export default function Settings({ settings, onSettingsUpdated }) {
     try {
       const updated = await updateSettings(form);
       if (onSettingsUpdated) onSettingsUpdated(updated);
+      if (authUser) {
+        const prof = await updateProfile({
+          name: form.display_name,
+          preferred_language: form.preferred_language,
+        });
+        if (prof?.user) {
+          setAuthSession(getAuthToken(), prof.user);
+          if (onUserUpdated) onUserUpdated(prof.user);
+        }
+      }
       setStatus("Preferences saved.");
     } catch (e2) {
       setError(e2.message);
@@ -72,9 +107,54 @@ export default function Settings({ settings, onSettingsUpdated }) {
           </p>
           <h1 className="page-title">Settings</h1>
           <p className="page-subtitle">
-            Customize your language, voice output, memory controls, warm ivory theme tone, and isolated visitor data.
+            Customize your account profile, language, voice output, memory controls, and isolated workspace data.
           </p>
         </div>
+      </div>
+
+      <div className="card space-y-3 max-w-3xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <UserCheck size={17} className="text-orange-700" />
+            <h2 className="section-title">
+              {authUser ? "Signed-In Account & Remembered Profile" : "Guest Session (Not Signed In)"}
+            </h2>
+          </div>
+          {authUser ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onLogout}>
+              <LogOut size={13} /> Sign Out
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-sm" onClick={() => onOpenAuth && onOpenAuth("login")}>
+                <LogIn size={13} /> Sign In
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenAuth && onOpenAuth("register")}>
+                Create Account
+              </button>
+            </div>
+          )}
+        </div>
+        {authUser ? (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
+            <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Name</p>
+              <p className="font-bold text-[var(--text)] mt-0.5 truncate">{authUser.name}</p>
+            </div>
+            <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Email</p>
+              <p className="font-bold text-[var(--text)] mt-0.5 truncate">{authUser.email}</p>
+            </div>
+            <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Remembered Language</p>
+              <p className="font-bold text-[var(--text)] mt-0.5">{authUser.preferred_language || "English"}</p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--muted)]">
+            You are currently in Guest Mode. Create an account or sign in so MUDICHIDU remembers your name, preferred language, goals, and blocker history across browsers.
+          </p>
+        )}
       </div>
 
       <form onSubmit={handleSave} className="panel space-y-5 max-w-3xl">
@@ -172,7 +252,7 @@ export default function Settings({ settings, onSettingsUpdated }) {
           <h2 className="section-title">Visitor Isolation &amp; Data Management</h2>
         </div>
         <p className="text-xs text-[var(--muted)]">
-          Your workspace data is isolated under visitor ID <code className="text-orange-700 font-semibold">{getVisitorId()}</code> so other visitors cannot access your tasks, goals, or memory.
+          Your workspace data is isolated under ID <code className="text-orange-700 font-semibold">{authUser?.visitor_id || getVisitorId()}</code> so other visitors cannot access your tasks, goals, or memory.
         </p>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-secondary btn-sm" onClick={handleExport}>

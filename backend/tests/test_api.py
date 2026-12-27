@@ -18,6 +18,17 @@ def run(handler):
 
 def test_health():
     assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/api/health").json() == {"status": "ok"}
+    preflight = client.options(
+        "/api/tasks",
+        headers={
+            "Origin": "https://muduchidu.vercel.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,x-visitor-id,content-type",
+        },
+    )
+    assert preflight.status_code in (200, 204)
+    assert preflight.headers.get("access-control-allow-origin") in ("*", "https://muduchidu.vercel.app")
 
 
 def test_short_input_rejected():

@@ -1,11 +1,12 @@
 """Centralized SQLite database connection and non-destructive schema migrations."""
 from contextlib import closing
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import sqlite3
 import sys
 
-DB = Path(__file__).resolve().parents[1] / "mudichidu.db"
+DB = Path(os.getenv("MUDICHIDU_DB_PATH") or (Path(__file__).resolve().parents[1] / "mudichidu.db"))
 
 
 def utc_now() -> str:
@@ -175,10 +176,30 @@ def ensure_schema(con: sqlite3.Connection) -> None:
         created_at text not null default ''
     )""")
 
+    con.execute("""create table if not exists users (
+        id integer primary key,
+        email text not null unique,
+        name text not null,
+        password_hash text not null,
+        salt text not null,
+        visitor_id text not null unique,
+        preferred_language text not null default 'English',
+        created_at text not null default '',
+        last_login_at text not null default ''
+    )""")
+
+    con.execute("""create table if not exists auth_sessions (
+        token_hash text primary key,
+        user_id integer not null,
+        expires_at text not null,
+        created_at text not null default ''
+    )""")
+
 
 def run(sql: str, args=(), db_path: Path | None = None):
     """Execute a SQL statement with automatic schema initialization and return (rows, rowcount)."""
     target = resolve_db_path(db_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(target)) as con, con:
         con.row_factory = sqlite3.Row
         ensure_schema(con)
@@ -189,6 +210,7 @@ def run(sql: str, args=(), db_path: Path | None = None):
 def insert(sql: str, args=(), db_path: Path | None = None) -> int:
     """Execute an INSERT statement and return the newly inserted row id."""
     target = resolve_db_path(db_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(target)) as con, con:
         con.row_factory = sqlite3.Row
         ensure_schema(con)

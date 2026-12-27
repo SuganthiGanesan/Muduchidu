@@ -1,5 +1,7 @@
-"""Visitor isolation and API rate limiting helpers."""
+"""Visitor isolation, authentication resolution, and API rate limiting helpers."""
 from collections import defaultdict, deque
+from datetime import datetime, timezone
+import hashlib
 import re
 import time
 
@@ -24,8 +26,59 @@ AI_PREFIXES = (
 )
 
 
+def hash_session_token(token: str) -> str:
+    """Return the SHA-256 hex digest of a session bearer token."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def resolve_authenticated_user(request: Request, required: bool = False) -> dict | None:
+    """Resolve an authenticated user from the Authorization Bearer token."""
+    auth_header = (request.headers.get("authorization") or "").strip()
+    if not auth_header:
+        if required:
+            raise HTTPException(401, "Authentication required.")
+        return None
+    if not auth_header.lower().startswith("bearer "):
+        raise HTTPException(401, "Invalid authorization header.")
+    token = auth_header[7:].strip()
+    if not token:
+        raise HTTPException(401, "Missing bearer token.")
+
+    from app.db import run
+
+    token_hash = hash_session_token(token)
+    rows, _ = run(
+        """select u.id, u.email, u.name, u.visitor_id, u.preferred_language,
+                  u.created_at, u.last_login_at, s.expires_at
+           from auth_sessions s
+           join users u on u.id = s.user_id
+           where s.token_hash = ?""",
+        (token_hash,),
+    )
+    if not rows:
+        raise HTTPException(401, "Session expired or invalid. Please sign in again.")
+
+    row = dict(rows[0])
+    expires_raw = row.pop("expires_at", "")
+    if expires_raw:
+        try:
+            expires_dt = datetime.fromisoformat(expires_raw)
+            if expires_dt.tzinfo is None:
+                expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+            if expires_dt <= datetime.now(timezone.utc):
+                run("delete from auth_sessions where token_hash=?", (token_hash,))
+                raise HTTPException(401, "Session expired. Please sign in again.")
+        except ValueError:
+            pass
+    row["token_hash"] = token_hash
+    return row
+
+
 def get_visitor_id(request: Request) -> str:
     """Resolve and validate the caller's visitor identifier for data isolation."""
+    if request.headers.get("authorization"):
+        user = resolve_authenticated_user(request, required=True)
+        return user["visitor_id"]
     raw = (request.headers.get("x-visitor-id") or request.cookies.get("mudichidu_visitor") or "").strip()
     if not raw:
         return "default"
@@ -76,10 +129,13 @@ rate_limiter = SlidingWindowLimiter()
 
 async def rate_limit_middleware(request: Request, call_next):
     """Apply rate limiting to /api/* endpoints."""
+    if request.method == "OPTIONS":
+        return await call_next(request)
     path = request.url.path
     if path.startswith("/api/"):
         visitor = (request.headers.get("x-visitor-id") or "").strip()
-        client_host = request.client.host if request.client else "local"
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        client_host = forwarded or (request.client.host if request.client else "local")
         key = visitor if visitor and VISITOR_RE.match(visitor) else client_host
         allowed, retry_after = rate_limiter.check(key, path)
         # A visitor ID can be faked, so AI calls are also capped per network address.

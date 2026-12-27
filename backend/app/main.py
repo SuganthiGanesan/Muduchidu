@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.routes.auth import router as auth_router
 from app.routes.chat import router as chat_router
 from app.routes.coach import router as coach_router
 from app.routes.dashboard import router as dashboard_router
@@ -27,7 +28,7 @@ from app.security import rate_limit_middleware
 
 app = FastAPI(title="MUDICHIDU")
 
-origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+origins = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins or ["*"],
@@ -56,8 +57,13 @@ app.include_router(dub_router)
 app.include_router(coach_router)
 app.include_router(review_router)
 app.include_router(chat_router)
+app.include_router(auth_router)
 
 # In production, serve the built frontend from the same service (after `npm run build`).
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.is_dir():
     app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")
+else:
+    @app.get("/")
+    def root_status():
+        return {"service": "MUDICHIDU API", "status": "ok", "health": "/api/health"}

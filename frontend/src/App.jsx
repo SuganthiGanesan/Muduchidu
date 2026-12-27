@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, BarChart3, Bell, Brain, CalendarDays, ChevronRight, Command,
-  Flame, History as HistoryIcon, LayoutDashboard, ListTodo, Mail, Menu,
+  Flame, History as HistoryIcon, LayoutDashboard, ListTodo, LogIn, LogOut, Mail, Menu,
   MessageCircle, MessageSquareText, PanelLeftClose, Settings as SettingsIcon, Target, X, Zap,
 } from "lucide-react";
-import { getCapabilities, getSettings, getTasks } from "./api";
+import {
+  checkBackendHealth, clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
+  getStoredUser, getTasks, isGuestMode, logoutUser, setAuthSession, setGuestMode,
+} from "./api";
 import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
 import ActionHub from "./pages/ActionHub";
+import Auth from "./pages/Auth";
 import ChatAssistant from "./pages/ChatAssistant";
 import Coach from "./pages/Coach";
 import Dashboard from "./pages/Dashboard";
@@ -67,20 +71,51 @@ const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items.map((it) => ({ ...it, group:
 export default function App() {
   const [view, setView] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 900);
+  const [authUser, setAuthUser] = useState(() => getStoredUser());
+  const [showAuthScreen, setShowAuthScreen] = useState(() => !getAuthToken() && !isGuestMode());
+  const [authInitialMode, setAuthInitialMode] = useState("login");
+  const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
   const [settings, setSettings] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [stackOpen, setStackOpen] = useState(false);
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
+  const [backendIssue, setBackendIssue] = useState("");
   const [sampleGoal, setSampleGoal] = useState(null);
   const [restartSession, setRestartSession] = useState(null);
   const notifiedRef = useRef(new Set());
 
+  function verifyBackend() {
+    checkBackendHealth()
+      .then(() => setBackendIssue(""))
+      .catch((err) => setBackendIssue(err?.message || "Backend is unreachable."));
+  }
+
   useEffect(() => {
-    getSettings().then(setSettings).catch(() => {});
+    verifyBackend();
     getCapabilities().then(setCapabilities).catch(() => {});
+    if (getAuthToken()) {
+      getMe()
+        .then((res) => {
+          if (res?.user) {
+            setAuthSession(getAuthToken(), res.user);
+            setAuthUser(res.user);
+            setShowAuthScreen(false);
+          }
+        })
+        .catch(() => {
+          clearAuthSession();
+          setAuthUser(null);
+          if (!isGuestMode()) setShowAuthScreen(true);
+        });
+    }
   }, []);
+
+  useEffect(() => {
+    if (showAuthScreen) return;
+    getSettings().then(setSettings).catch(() => {});
+  }, [workspaceEpoch, showAuthScreen]);
 
   useEffect(() => {
     const v = settings?.theme_variant;
@@ -89,13 +124,14 @@ export default function App() {
   }, [settings?.theme_variant]);
 
   useEffect(() => {
+    if (showAuthScreen) return;
     function pollTasks() {
       getTasks().then(setTasks).catch(() => {});
     }
     pollTasks();
     const timer = setInterval(pollTasks, 25000);
     return () => clearInterval(timer);
-  }, [view]);
+  }, [view, workspaceEpoch, showAuthScreen]);
 
   useEffect(() => {
     if (settings?.browser_notifications === false) return;
@@ -115,7 +151,40 @@ export default function App() {
     month: "short",
     day: "numeric",
   });
-  const displayName = settings?.display_name || "Explorer";
+  const displayName = authUser?.name || settings?.display_name || "Explorer";
+
+  function openAuthScreen(mode = "login") {
+    setAuthInitialMode(mode);
+    setNotifOpen(false);
+    setStackOpen(false);
+    setShowAuthScreen(true);
+  }
+
+  function handleAuthenticated(user) {
+    setAuthUser(user);
+    setGuestMode(false);
+    setShowAuthScreen(false);
+    setView("dashboard");
+    setWorkspaceEpoch((n) => n + 1);
+  }
+
+  function handleContinueGuest() {
+    setGuestMode(true);
+    setShowAuthScreen(false);
+    setWorkspaceEpoch((n) => n + 1);
+  }
+
+  async function handleLogout() {
+    await logoutUser();
+    clearAuthSession();
+    setAuthUser(null);
+    setGuestMode(false);
+    setSettings(null);
+    setTasks([]);
+    setAuthInitialMode("login");
+    setShowAuthScreen(true);
+    setWorkspaceEpoch((n) => n + 1);
+  }
 
   function navigateTo(nextView) {
     setView(nextView);
@@ -179,10 +248,31 @@ export default function App() {
       case "rescue":
         return <DeadlineRescue settings={settings} onOpenRestartModal={setRestartSession} />;
       case "settings":
-        return <Settings settings={settings} onSettingsUpdated={setSettings} />;
+        return (
+          <Settings
+            settings={settings}
+            onSettingsUpdated={setSettings}
+            authUser={authUser}
+            onOpenAuth={openAuthScreen}
+            onLogout={handleLogout}
+            onUserUpdated={setAuthUser}
+          />
+        );
       default:
         return <Dashboard onNavigate={navigateTo} onStartRestart={setRestartSession} settings={settings} />;
     }
+  }
+
+  if (showAuthScreen) {
+    return (
+      <Auth
+        initialMode={authInitialMode}
+        onAuthenticated={handleAuthenticated}
+        onContinueGuest={handleContinueGuest}
+        canGoBack={Boolean(authUser || isGuestMode())}
+        onCancel={() => setShowAuthScreen(false)}
+      />
+    );
   }
 
   return (
@@ -250,9 +340,32 @@ export default function App() {
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-[#f8f0e0] truncate">{displayName}</p>
               <p className="text-[10px] text-[#b7aa97] truncate">
-                {settings?.preferred_language || "English"} · Sarvam AI
+                {authUser ? authUser.email : `${settings?.preferred_language || "English"} · Guest`}
               </p>
             </div>
+          )}
+          {sidebarOpen && (
+            authUser ? (
+              <button
+                type="button"
+                title="Sign out"
+                aria-label="Sign out"
+                onClick={handleLogout}
+                className="p-1.5 rounded-lg text-[#b7aa97] hover:text-[#f8f0e0] hover:bg-white/10 transition"
+              >
+                <LogOut size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                title="Sign in to remember details"
+                aria-label="Sign in"
+                onClick={() => openAuthScreen("login")}
+                className="p-1.5 rounded-lg text-[#ffbe94] hover:text-[#f8f0e0] hover:bg-white/10 transition"
+              >
+                <LogIn size={15} />
+              </button>
+            )
           )}
         </div>
       </aside>
@@ -315,6 +428,23 @@ export default function App() {
 
             <button
               type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => (authUser ? navigateTo("settings") : openAuthScreen("login"))}
+            >
+              {authUser ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" />
+                  <span className="max-w-[96px] truncate">{authUser.name}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn size={13} /> Sign In
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
               aria-label="Notifications"
               className="icon-button relative !bg-[#171310] !text-[#f8f0e0] !border-[#171310]"
               onClick={() => setNotifOpen((o) => !o)}
@@ -352,7 +482,19 @@ export default function App() {
           </div>
         </header>
 
-        <main className="page-area">{renderPage()}</main>
+        {backendIssue && (
+          <div
+            role="alert"
+            className="mx-4 sm:mx-6 mt-4 rounded-xl border border-amber-700/40 bg-amber-500/15 px-4 py-3 text-xs text-[var(--text)] flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="font-semibold">{backendIssue}</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={verifyBackend}>
+              Retry Connection
+            </button>
+          </div>
+        )}
+
+        <main className="page-area" key={workspaceEpoch}>{renderPage()}</main>
 
         <footer className="app-footer">
           <span>MUDICHIDU</span>

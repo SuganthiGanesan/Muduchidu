@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: mudichidu-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: "https://muduchidu.vercel.app"
+      - key: SARVAM_AGENT_API_KEY
+        sync: false
+      - key: SARVAM_AGENT_ORG_ID
+        sync: false
+      - key: SARVAM_AGENT_WORKSPACE_ID
+        sync: false
+      - key: SARVAM_AGENT_APP_ID
+        sync: false
+      - key: SARVAM_COWORK_AGENT_ID
+        sync: false
