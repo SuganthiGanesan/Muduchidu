@@ -28,7 +28,7 @@ from app.security import rate_limit_middleware
 
 app = FastAPI(title="MUDICHIDU")
 
-origins = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins or ["*"],
@@ -63,7 +63,3 @@ app.include_router(auth_router)
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.is_dir():
     app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")
-else:
-    @app.get("/")
-    def root_status():
-        return {"service": "MUDICHIDU API", "status": "ok", "health": "/api/health"}

@@ -5,7 +5,7 @@ import {
   MessageCircle, MessageSquareText, PanelLeftClose, Settings as SettingsIcon, Target, X, Zap,
 } from "lucide-react";
 import {
-  checkBackendHealth, clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
+  clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
   getStoredUser, getTasks, isGuestMode, logoutUser, setAuthSession, setGuestMode,
 } from "./api";
 import ChatPanel from "./components/ChatPanel";
@@ -81,19 +81,11 @@ export default function App() {
   const [stackOpen, setStackOpen] = useState(false);
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
-  const [backendIssue, setBackendIssue] = useState("");
   const [sampleGoal, setSampleGoal] = useState(null);
   const [restartSession, setRestartSession] = useState(null);
   const notifiedRef = useRef(new Set());
 
-  function verifyBackend() {
-    checkBackendHealth()
-      .then(() => setBackendIssue(""))
-      .catch((err) => setBackendIssue(err?.message || "Backend is unreachable."));
-  }
-
   useEffect(() => {
-    verifyBackend();
     getCapabilities().then(setCapabilities).catch(() => {});
     if (getAuthToken()) {
       getMe()
@@ -481,18 +473,6 @@ export default function App() {
             )}
           </div>
         </header>
-
-        {backendIssue && (
-          <div
-            role="alert"
-            className="mx-4 sm:mx-6 mt-4 rounded-xl border border-amber-700/40 bg-amber-500/15 px-4 py-3 text-xs text-[var(--text)] flex flex-wrap items-center justify-between gap-3"
-          >
-            <span className="font-semibold">{backendIssue}</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={verifyBackend}>
-              Retry Connection
-            </button>
-          </div>
-        )}
 
         <main className="page-area" key={workspaceEpoch}>{renderPage()}</main>
 

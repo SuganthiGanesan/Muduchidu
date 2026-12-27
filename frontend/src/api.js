@@ -2,14 +2,7 @@ const VISITOR_KEY = "mudichidu_visitor_id";
 const AUTH_TOKEN_KEY = "mudichidu_auth_token";
 const AUTH_USER_KEY = "mudichidu_auth_user";
 const GUEST_MODE_KEY = "mudichidu_guest_mode";
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
-
-function isLocalHost() {
-  return (
-    typeof window !== "undefined" &&
-    ["localhost", "127.0.0.1"].includes(window.location.hostname)
-  );
-}
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 export function getAuthToken() {
   return localStorage.getItem(AUTH_TOKEN_KEY) || "";
@@ -70,32 +63,7 @@ export async function apiFetch(path, options = {}) {
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-
-  const method = (options.method || "GET").toUpperCase();
-  const url = `${API_BASE_URL}${path}`;
-
-  let res;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      res = await fetch(url, { ...options, headers });
-    } catch {
-      if (attempt === 0 && method === "GET") {
-        await new Promise((r) => setTimeout(r, 2000));
-        continue;
-      }
-      throw new Error(
-        API_BASE_URL
-          ? `Cannot reach backend at ${API_BASE_URL}. If hosted on Render Free Tier, wait ~30s for wake-up and confirm ALLOWED_ORIGINS includes ${window.location.origin}.`
-          : "Cannot reach backend API. Check that the backend server is running."
-      );
-    }
-    if ([502, 503, 504].includes(res.status) && method === "GET" && attempt === 0) {
-      await new Promise((r) => setTimeout(r, 2500));
-      continue;
-    }
-    break;
-  }
-
+  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("audio/")) {
     if (!res.ok) throw new Error("Voice request failed.");
@@ -106,18 +74,11 @@ export async function apiFetch(path, options = {}) {
     if (res.status === 401 && token && !path.startsWith("/api/auth/login")) {
       clearAuthSession();
     }
-    if (res.status === 404 && !API_BASE_URL && !isLocalHost() && path.startsWith("/api/")) {
-      throw new Error(
-        "Vercel frontend is not connected to your Render backend. Set VITE_API_BASE_URL in Vercel Environment Variables to your Render URL and redeploy."
-      );
-    }
     const detail = typeof data?.detail === "string" ? data.detail : null;
     throw new Error(detail || "Request failed. Check that the backend is running.");
   }
   return data;
 }
-
-export const checkBackendHealth = () => apiFetch("/api/health");
 
 const jsonReq = (path, method, body) =>
   apiFetch(path, { method, body: body !== undefined ? JSON.stringify(body) : undefined });
