@@ -4,7 +4,7 @@ import {
   Flame, History as HistoryIcon, LayoutDashboard, ListTodo, Mail, Menu,
   MessageCircle, PanelLeftClose, Settings as SettingsIcon, Target, Zap,
 } from "lucide-react";
-import { getSettings, getTasks } from "./api";
+import { getCapabilities, getSettings, getTasks } from "./api";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
 import ActionHub from "./pages/ActionHub";
 import Coach from "./pages/Coach";
@@ -67,11 +67,15 @@ export default function App() {
   const [settings, setSettings] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [stackOpen, setStackOpen] = useState(false);
+  const [capabilities, setCapabilities] = useState(null);
+  const [sampleGoal, setSampleGoal] = useState(null);
   const [restartSession, setRestartSession] = useState(null);
   const notifiedRef = useRef(new Set());
 
   useEffect(() => {
     getSettings().then(setSettings).catch(() => {});
+    getCapabilities().then(setCapabilities).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -112,15 +116,36 @@ export default function App() {
   function navigateTo(nextView) {
     setView(nextView);
     setNotifOpen(false);
+    setStackOpen(false);
     if (window.innerWidth <= 900) setSidebarOpen(false);
+  }
+
+  function handleTrySample(sample) {
+    setSampleGoal(sample);
+    navigateTo("coach");
   }
 
   function renderPage() {
     switch (view) {
       case "dashboard":
-        return <Dashboard onNavigate={navigateTo} onStartRestart={setRestartSession} settings={settings} />;
+        return (
+          <Dashboard
+            onNavigate={navigateTo}
+            onStartRestart={setRestartSession}
+            settings={settings}
+            onTrySample={handleTrySample}
+          />
+        );
       case "coach":
-        return <Coach settings={settings} onStartRestart={setRestartSession} onNavigate={navigateTo} />;
+        return (
+          <Coach
+            settings={settings}
+            onStartRestart={setRestartSession}
+            onNavigate={navigateTo}
+            sampleGoal={sampleGoal}
+            onClearSample={() => setSampleGoal(null)}
+          />
+        );
       case "goals":
         return <Goals settings={settings} onNavigate={navigateTo} />;
       case "tasks":
@@ -239,9 +264,42 @@ export default function App() {
 
           <div className="topbar-right relative">
             <span className="hide-sm text-xs font-semibold text-[var(--text-soft)]">{todayFormatted}</span>
-            <div className="hide-sm status-pill">
-              <span className="status-pulse" /> Sarvam AI Ready
-            </div>
+            <button
+              type="button"
+              className="hide-sm status-pill cursor-pointer"
+              onClick={() => {
+                setStackOpen((s) => !s);
+                setNotifOpen(false);
+              }}
+            >
+              <span className="status-pulse" /> Sarvam AI · {capabilities?.products?.filter((p) => p.active).length ?? 11} Active
+            </button>
+
+            {stackOpen && (
+              <div className="absolute right-10 top-12 w-80 rounded-xl border border-[#2f2720] bg-[#171310] text-[#f8f0e0] p-3.5 shadow-2xl z-40 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-extrabold tracking-widest uppercase text-[#b7aa97]">
+                    SARVAM AI STACK (11 PRODUCTS)
+                  </span>
+                  <button className="text-[11px] font-bold text-[#ffbe94]" onClick={() => setStackOpen(false)}>
+                    Close
+                  </button>
+                </div>
+                <ul className="space-y-1.5 max-h-72 overflow-y-auto">
+                  {(capabilities?.products || []).map((p) => (
+                    <li key={p.name} className="flex items-center justify-between gap-2 text-xs rounded-lg bg-white/10 px-2.5 py-1.5">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#f8f0e0] truncate">{p.name}</p>
+                        <p className="text-[10px] text-[#b7aa97] truncate">{p.role}</p>
+                      </div>
+                      <span className={`badge !text-[9px] shrink-0 ${p.active ? "badge-green" : "badge-amber"}`}>
+                        {p.active ? "Active" : "Needs Env"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <button
               type="button"

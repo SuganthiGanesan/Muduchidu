@@ -1,4 +1,7 @@
+import os
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes.coach import router as coach_router
 from app.routes.dashboard import router as dashboard_router
@@ -20,6 +23,15 @@ from app.routes.voice import router as voice_router
 from app.security import rate_limit_middleware
 
 app = FastAPI(title="MUDICHIDU")
+
+origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins or ["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.middleware("http")(rate_limit_middleware)
 
 app.include_router(router)

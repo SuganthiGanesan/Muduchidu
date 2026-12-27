@@ -5,8 +5,9 @@ import {
 } from "lucide-react";
 import { getDailyRecommendation, getDashboard } from "../api";
 import { TaskBreakdownDonut, WeeklyBarChart } from "../components/Charts";
+import { SAMPLE_SCENARIOS } from "./Coach";
 
-export default function Dashboard({ onNavigate, onStartRestart, settings }) {
+export default function Dashboard({ onNavigate, onStartRestart, settings, onTrySample }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -104,6 +105,31 @@ export default function Dashboard({ onNavigate, onStartRestart, settings }) {
       </div>
 
       {error && <p role="alert" className="error-text">{error}</p>}
+
+      {s.total_tasks === 0 && onTrySample && (
+        <div className="panel !border-orange-300 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="pixel !text-orange-700">TRY MUDICHIDU IN 30 SECONDS</p>
+              <h2 className="section-title mt-0.5">Pick a procrastination scenario to test the full Sarvam AI flow</h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {SAMPLE_SCENARIOS.map((sc) => (
+              <button
+                key={sc.label}
+                type="button"
+                className="text-left rounded-xl nested-box p-3.5 hover:border-[var(--btn-dark)] transition-colors space-y-1"
+                onClick={() => onTrySample(sc)}
+              >
+                <span className="badge badge-orange">{sc.label}</span>
+                <p className="text-xs font-bold text-[var(--text)] pt-1">{sc.goal}</p>
+                <p className="text-[11px] text-[var(--muted)]">{sc.struggle}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         {kpis.map(({ label, value, icon: Icon, tone }) => (

@@ -158,3 +158,6 @@ def test_rescue_email_and_settings(tmp_path, monkeypatch):
     st = client.patch("/api/settings", json={"display_name": "Suganthi", "preferred_language": "Tanglish"}, headers=h)
     assert st.status_code == 200 and st.json()["display_name"] == "Suganthi"
     assert client.get("/api/settings/export", headers=h).status_code == 200
+
+    caps = client.get("/api/system/capabilities")
+    assert caps.status_code == 200 and len(caps.json()["products"]) == 11

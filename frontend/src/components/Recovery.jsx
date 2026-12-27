@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, History, Play, RotateCcw, Sparkles } from "lucide-react";
 import { askStuckQuestion, recoverTask } from "../api";
+import SarvamTrace from "./SarvamTrace";
 import { Mic } from "./Voice";
 
 export default function Recovery({ task, onChange, onStart, onOpenRestartModal }) {
@@ -120,9 +121,13 @@ export default function Recovery({ task, onChange, onStart, onOpenRestartModal }
           </div>
           <p className="text-sm font-bold text-[var(--text)]">{latestPlan.action}</p>
           {latestPlan.different_approach && (
-            <p className="text-xs text-[var(--text-soft)]">Different approach: {latestPlan.different_approach}</p>
+            <p className="text-xs text-[var(--text-soft)]">
+              <span className="font-bold text-orange-800">Why we switched strategies:</span>{" "}
+              {latestPlan.different_approach}
+            </p>
           )}
           <p className="text-xs text-[var(--muted)]">{latestPlan.why_easier}</p>
+          <SarvamTrace trace={latestPlan.trace} />
           {latestPlan.smaller_steps?.length > 0 && (
             <ul className="space-y-1 pt-1">
               {latestPlan.smaller_steps.map((s, idx) => (

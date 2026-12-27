@@ -1,4 +1,5 @@
 import json
+import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -26,6 +27,7 @@ class Plan(BaseModel):
     different_approach: str = ""
     smaller_steps: list[str] = Field(default_factory=list)
     attempt_id: int | None = None
+    trace: list[dict] = Field(default_factory=list)
 
 
 class Answer(BaseModel):
@@ -89,11 +91,19 @@ async def recover(task_id: int, payload: Answer, visitor_id: str = Depends(get_v
     prev_blocker = task_history[-1].get("blocker", "") if task_history else ""
     prompt = f"{text}\nPrevious blocker: {prev_blocker or 'none'}\nQuestion: {payload.question}\nAnswer: {payload.answer}"
     used = config.RESTART_MODEL
+    t0 = time.perf_counter()
     try:
         plan = await sarvam.ask(PLAN, prompt, Plan, model_id=used)
     except sarvam.SarvamError:
         used = config.MODEL
         plan = await ask(PLAN, prompt, Plan)
+    ms = round((time.perf_counter() - t0) * 1000)
+    plan.trace = [{
+        "step": "Token Factory (Gemma 4)" if used == config.RESTART_MODEL else "Sarvam 105B Fallback",
+        "model": used,
+        "ms": ms,
+        "detail": f"Generated 5-min step (blocker: {plan.blocker})",
+    }]
 
     now = db.utc_now()
     attempt_id = db.insert(

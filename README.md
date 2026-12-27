@@ -8,6 +8,8 @@
 
 Built for the **Stop Procrastinating** track of the **Sarvam AI Year-End Hackathon**.
 
+> **1-Click Try-It & Live Pipeline Trace:** Open Dashboard or **AI Coach**, pick any of the 3 built-in sample scenarios (including Tanglish), and open the **Sarvam AI Pipeline Trace** receipt on every diagnosis, draft, and recovery step to see real server-measured latencies (`ms`) across all Sarvam models. Click **Sarvam AI · 11 Active** in the top bar anytime to inspect live product readiness.
+
 **Try it in a minute**
 
 1. Open **AI Coach** and type (or speak with **Saaras**) something you have been putting off — even in Tanglish, like `"Daily 5 AI jobs apply pannanum, but I keep delaying my resume update"`.
@@ -136,7 +138,7 @@ notepad .env
 
 Add `SARVAM_API_KEY` inside `backend\.env`. For **Sarvam Voice Agents**, also set `SARVAM_AGENT_API_KEY` (if separate from `SARVAM_API_KEY`), `SARVAM_AGENT_ORG_ID`, `SARVAM_AGENT_WORKSPACE_ID`, and `SARVAM_AGENT_APP_ID`. (Optional: `SARVAM_COWORK_AGENT_ID` to reuse an existing Cowork agent; otherwise MUDICHIDU creates and caches one automatically on first weekly review.)
 
-Start FastAPI:
+Start FastAPI (or simply run `start-windows.bat` at the repo root to launch both backend and frontend together):
 
 ```cmd
 uvicorn app.main:app --reload

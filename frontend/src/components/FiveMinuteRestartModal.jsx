@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Pause, Play, RotateCcw, Sparkles, Timer, X } from "lucide-react";
 import { getRecoveryAttempts, recordRecoveryOutcome, updateTask } from "../api";
+import { Speak } from "./Voice";
 
 export default function FiveMinuteRestartModal({ session, onClose, onCompleted, onStillStuck }) {
   const [secondsLeft, setSecondsLeft] = useState(300);
@@ -139,6 +140,7 @@ export default function FiveMinuteRestartModal({ session, onClose, onCompleted, 
                 <RotateCcw size={13} /> Reset
               </button>
             </div>
+            <Speak text={session.title} label="Hear step (Bulbul)" />
           </div>
         </div>
 

@@ -111,6 +111,7 @@ export const updateEmailDraft = (id, body) => jsonReq(`/api/email/drafts/${id}`,
 export const deleteEmailDraft = (id) => apiFetch(`/api/email/drafts/${id}`, { method: "DELETE" });
 
 // Settings & Voice
+export const getCapabilities = () => apiFetch("/api/system/capabilities");
 export const getSettings = () => apiFetch("/api/settings");
 export const updateSettings = (body) => jsonReq("/api/settings", "PATCH", body);
 export const exportVisitorData = () => apiFetch("/api/settings/export");

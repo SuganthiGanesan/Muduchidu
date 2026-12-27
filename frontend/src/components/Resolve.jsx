@@ -3,9 +3,10 @@ import { ArrowRight, Copy, FileText, Play, Save } from "lucide-react";
 import { createTask, LANGUAGES, resolveGoal, translateText } from "../api";
 import DocumentUpload from "./DocumentUpload";
 import DubMessage from "./DubMessage";
+import SarvamTrace from "./SarvamTrace";
 import { Mic } from "./Voice";
 
-export default function Resolve({ goal, question, language, onStartRestart }) {
+export default function Resolve({ goal, question, language, onStartRestart, onNavigate }) {
   const [answer, setAnswer] = useState("");
   const [doc, setDoc] = useState("");
   const [draft, setDraft] = useState(null);
@@ -102,6 +103,7 @@ export default function Resolve({ goal, question, language, onStartRestart }) {
             <p className="pixel !text-emerald-700">YOUR PERSONAL ACTION DRAFT</p>
             <h3 className="mt-1.5 text-base font-bold text-[var(--text)]">{draft.title}</h3>
           </div>
+          <SarvamTrace trace={draft.trace} />
           <textarea
             aria-label="Draft"
             className="field min-h-52"
@@ -155,9 +157,16 @@ export default function Resolve({ goal, question, language, onStartRestart }) {
       )}
 
       {note && (
-        <p role="status" className="text-xs font-medium text-emerald-700">
-          {note}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status" className="text-xs font-medium text-emerald-700">
+            {note}
+          </p>
+          {note.includes("Saved to My Tasks") && onNavigate && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("tasks")}>
+              Open My Tasks &amp; Recovery Loop
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

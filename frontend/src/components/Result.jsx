@@ -3,15 +3,55 @@ import {
   Brain, CheckCircle2, CircleHelp, ClipboardList, Compass,
   Lightbulb, Play, Plus, Save, Sparkles, Target, Trash2,
 } from "lucide-react";
-import { createGoal, createTask } from "../api";
+import { createGoal, createTask, LANGUAGES, translateText } from "../api";
+import SarvamTrace from "./SarvamTrace";
 import { Speak } from "./Voice";
 import Resolve from "./Resolve";
 
 export default function Result({ data, goal, language, speaker, onStartRestart, onNavigate }) {
+  const [viewData, setViewData] = useState(data);
   const [steps, setSteps] = useState(() => data.required_actions || []);
   const [newStep, setNewStep] = useState("");
   const [saveMsg, setSaveMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [translating, setTranslating] = useState(false);
+
+  async function translateAnalysis(targetLang) {
+    setTranslating(true);
+    setSaveMsg("");
+    try {
+      const payload = [
+        viewData.goal_title,
+        viewData.goal_description,
+        viewData.desired_outcome,
+        viewData.friction.reason,
+        viewData.friction.question,
+        viewData.recommended_approach || "",
+        ...steps,
+      ].join("\n|||\n");
+      const res = await translateText(payload, targetLang);
+      const parts = res.text.split("|||").map((p) => p.trim());
+      if (parts.length >= 6) {
+        setViewData({
+          ...viewData,
+          goal_title: parts[0] || viewData.goal_title,
+          goal_description: parts[1] || viewData.goal_description,
+          desired_outcome: parts[2] || viewData.desired_outcome,
+          friction: {
+            ...viewData.friction,
+            reason: parts[3] || viewData.friction.reason,
+            question: parts[4] || viewData.friction.question,
+          },
+          recommended_approach: parts[5] || viewData.recommended_approach,
+        });
+        if (parts.length > 6) setSteps(parts.slice(6).filter(Boolean));
+      }
+      setSaveMsg(`Translated analysis into ${targetLang} via Mayura.`);
+    } catch (e) {
+      setSaveMsg(e.message);
+    }
+    setTranslating(false);
+  }
 
   function updateStep(index, value) {
     setSteps((prev) => prev.map((s, i) => (i === index ? value : s)));
@@ -33,16 +73,16 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
     try {
       const cleanSteps = steps.map((s) => s.trim()).filter(Boolean);
       const goalRes = await createGoal({
-        title: data.goal_title,
-        description: data.goal_description,
-        desired_outcome: data.desired_outcome,
+        title: viewData.goal_title,
+        description: viewData.goal_description,
+        desired_outcome: viewData.desired_outcome,
         priority: "High",
         milestones: cleanSteps,
       });
       if (cleanSteps[0]) {
         await createTask({
           title: cleanSteps[0].slice(0, 200),
-          notes: `Goal: ${data.goal_title}\nBlocker: ${data.friction.type} — ${data.friction.reason}`,
+          notes: `Goal: ${viewData.goal_title}\nBlocker: ${viewData.friction.type} — ${viewData.friction.reason}`,
           context: goal,
           goal_id: goalRes.id,
           priority: "High",
@@ -61,12 +101,30 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
         <span className="eyebrow !mb-0">
           <span className="eyebrow-dot" /> AI FOLLOW-THROUGH ANALYSIS
         </span>
-        {onNavigate && (
-          <button className="btn btn-ghost btn-sm" onClick={() => onNavigate("goals")}>
-            View My Goals
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Translate full analysis"
+            className="field !w-auto !py-1.5 text-xs"
+            value=""
+            disabled={translating}
+            onChange={(e) => translateAnalysis(e.target.value)}
+          >
+            <option value="" disabled>
+              {translating ? "Translating..." : "Translate analysis (Mayura)..."}
+            </option>
+            {LANGUAGES.filter((l) => l !== "Tanglish").map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+          {onNavigate && (
+            <button className="btn btn-ghost btn-sm" onClick={() => onNavigate("goals")}>
+              View My Goals
+            </button>
+          )}
+        </div>
       </div>
+
+      <SarvamTrace trace={viewData.trace} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 1. Goal Understanding */}
@@ -77,10 +135,10 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
             </div>
             <div>
               <p className="pixel">GOAL UNDERSTANDING</p>
-              <h2 className="section-title">{data.goal_title}</h2>
+              <h2 className="section-title">{viewData.goal_title}</h2>
             </div>
           </div>
-          <p className="text-sm leading-6 text-[var(--text-soft)] pt-1">{data.goal_description}</p>
+          <p className="text-sm leading-6 text-[var(--text-soft)] pt-1">{viewData.goal_description}</p>
         </div>
 
         {/* 2. Desired Outcome */}
@@ -94,7 +152,7 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
               <h3 className="section-title">What done looks like</h3>
             </div>
           </div>
-          <p className="text-sm leading-6 text-[var(--text)] pt-1">{data.desired_outcome}</p>
+          <p className="text-sm leading-6 text-[var(--text)] pt-1">{viewData.desired_outcome}</p>
         </div>
       </div>
 
@@ -108,31 +166,31 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
               </div>
               <div>
                 <p className="pixel !text-orange-700">BLOCKER DIAGNOSIS</p>
-                <h3 className="text-base font-bold text-[var(--text)] capitalize">{data.friction.type}</h3>
+                <h3 className="text-base font-bold text-[var(--text)] capitalize">{viewData.friction.type}</h3>
               </div>
             </div>
-            {data.prism_type && (
+            {viewData.prism_type && (
               <span className="badge badge-orange">
-                Prism: {data.prism_type} ({Math.round(data.prism_probability * 100)}%)
+                Prism: {viewData.prism_type} ({Math.round(viewData.prism_probability * 100)}%)
               </span>
             )}
           </div>
 
-          {data.friction.evidence && (
+          {viewData.friction.evidence && (
             <blockquote className="border-l-2 border-orange-500 pl-3 text-xs italic text-orange-900">
-              “{data.friction.evidence}”
+              “{viewData.friction.evidence}”
             </blockquote>
           )}
 
           <div className="rounded-xl nested-box p-3.5">
             <p className="pixel mb-1">WHY YOU&apos;RE STUCK</p>
-            <p className="text-sm leading-6 text-[var(--text)]">{data.friction.reason}</p>
+            <p className="text-sm leading-6 text-[var(--text)]">{viewData.friction.reason}</p>
           </div>
 
           <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3.5">
             <p className="pixel !text-orange-800">CLARIFYING QUESTION</p>
-            <p className="mt-1.5 text-sm font-semibold text-[var(--text)]">{data.friction.question}</p>
-            <Speak text={data.friction.question} language={language} speaker={speaker} />
+            <p className="mt-1.5 text-sm font-semibold text-[var(--text)]">{viewData.friction.question}</p>
+            <Speak text={viewData.friction.question} language={language} speaker={speaker} />
           </div>
         </div>
 
@@ -148,37 +206,37 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
             </div>
           </div>
           <p className="text-sm leading-6 text-[var(--text-soft)]">
-            {data.recommended_approach ||
+            {viewData.recommended_approach ||
               "Start with the smallest concrete action from your plan below, or use the 5-minute restart to overcome initial friction."}
           </p>
 
-          {data.remembered && (
+          {viewData.remembered && (
             <div className="rounded-xl border border-violet-300 bg-violet-50/70 p-3.5">
               <p className="pixel !text-violet-700 mb-1">REMEMBERED FROM YOUR HISTORY</p>
-              <p className="whitespace-pre-wrap text-xs leading-5 text-[var(--text-soft)]">{data.remembered}</p>
+              <p className="whitespace-pre-wrap text-xs leading-5 text-[var(--text-soft)]">{viewData.remembered}</p>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            {data.missing_information?.length > 0 && (
+            {viewData.missing_information?.length > 0 && (
               <div className="rounded-xl nested-box p-3">
                 <p className="pixel mb-2 flex items-center gap-1.5">
                   <Lightbulb size={12} className="text-amber-700" /> Missing Info
                 </p>
                 <ul className="space-y-1 text-xs text-[var(--muted)]">
-                  {data.missing_information.map((m, i) => (
+                  {viewData.missing_information.map((m, i) => (
                     <li key={i}>• {m}</li>
                   ))}
                 </ul>
               </div>
             )}
-            {data.clarifying_questions?.length > 0 && (
+            {viewData.clarifying_questions?.length > 0 && (
               <div className="rounded-xl nested-box p-3">
                 <p className="pixel mb-2 flex items-center gap-1.5">
                   <CircleHelp size={12} className="text-sky-700" /> Helpful Questions
                 </p>
                 <ul className="space-y-1 text-xs text-[var(--muted)]">
-                  {data.clarifying_questions.map((q, i) => (
+                  {viewData.clarifying_questions.map((q, i) => (
                     <li key={i}>• {q}</li>
                   ))}
                 </ul>
@@ -278,8 +336,9 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
       <Resolve
         goal={goal}
         language={language}
-        question={data.friction.question}
+        question={viewData.friction.question}
         onStartRestart={onStartRestart}
+        onNavigate={onNavigate}
       />
     </section>
   );

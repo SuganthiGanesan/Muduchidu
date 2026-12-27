@@ -5,7 +5,28 @@ import { Mic } from "../components/Voice";
 import Result from "../components/Result";
 import VoiceCoach from "../components/VoiceCoach";
 
-export default function Coach({ settings, onStartRestart, onNavigate }) {
+export const SAMPLE_SCENARIOS = [
+  {
+    label: "Tanglish: Job Applications",
+    goal: "Daily 5 AI jobs apply pannanum, but I keep delaying my resume update",
+    struggle: "Opening the full resume feels overwhelming so I end up switching tabs",
+    language: "English",
+  },
+  {
+    label: "Overdue Email Paralysis",
+    goal: "I need to email my project mentor about missing Friday's deadline",
+    struggle: "I feel awkward explaining the delay and don't know how to word it",
+    language: "English",
+  },
+  {
+    label: "Learn Python Consistency",
+    goal: "Learn Python for backend development, keep quitting after day 2",
+    struggle: "Tutorials are 8 hours long and I get lost setting up my environment",
+    language: "English",
+  },
+];
+
+export default function Coach({ settings, onStartRestart, onNavigate, sampleGoal, onClearSample }) {
   const [goal, setGoal] = useState("");
   const [struggle, setStruggle] = useState("");
   const [language, setLanguage] = useState(settings?.preferred_language || "English");
@@ -13,19 +34,33 @@ export default function Coach({ settings, onStartRestart, onNavigate }) {
   const loading = state.status === "loading";
 
   useEffect(() => {
-    if (settings?.preferred_language) {
+    if (settings?.preferred_language && !sampleGoal) {
       setLanguage(settings.preferred_language);
     }
-  }, [settings?.preferred_language]);
+  }, [settings?.preferred_language, sampleGoal]);
 
-  async function submit() {
+  useEffect(() => {
+    if (!sampleGoal) return;
+    setGoal(sampleGoal.goal || "");
+    setStruggle(sampleGoal.struggle || "");
+    if (sampleGoal.language) setLanguage(sampleGoal.language);
+    if (onClearSample) onClearSample();
+  }, [sampleGoal, onClearSample]);
+
+  async function submit(goalText = goal, struggleText = struggle, lang = language) {
     setState({ status: "loading" });
     try {
-      const data = await analyzeGoal(goal, language, struggle);
-      setState({ status: "success", data, goal, language });
+      const data = await analyzeGoal(goalText, lang, struggleText);
+      setState({ status: "success", data, goal: goalText, language: lang });
     } catch (e) {
       setState({ status: "error", error: e.message });
     }
+  }
+
+  function applySample(sample) {
+    setGoal(sample.goal);
+    setStruggle(sample.struggle);
+    setLanguage(sample.language);
   }
 
   return (
@@ -49,11 +84,27 @@ export default function Coach({ settings, onStartRestart, onNavigate }) {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="pixel">START WITH WHAT&apos;S STUCK</p>
-              <p className="text-xs text-[var(--muted)] mt-0.5">Type or speak in English, Tamil, Tanglish, or 9 other Indian languages.</p>
+              <p className="text-xs text-[var(--muted)] mt-0.5">
+                Type, speak, or pick a 1-click sample scenario below.
+              </p>
             </div>
             <div className="stat-icon">
               <BrainCircuit size={17} />
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-[var(--muted)]">Try a sample:</span>
+            {SAMPLE_SCENARIOS.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                className="btn btn-secondary btn-sm !min-h-7 !text-[11px]"
+                onClick={() => applySample(s)}
+              >
+                {s.label}
+              </button>
+            ))}
           </div>
 
           <div>
@@ -99,7 +150,7 @@ export default function Coach({ settings, onStartRestart, onNavigate }) {
               </label>
             </div>
 
-            <button className="btn" disabled={loading || goal.trim().length < 3} onClick={submit}>
+            <button className="btn" disabled={loading || goal.trim().length < 3} onClick={() => submit()}>
               {loading ? (
                 "Diagnosing blocker..."
               ) : (
@@ -127,7 +178,7 @@ export default function Coach({ settings, onStartRestart, onNavigate }) {
               Clarity first. Momentum next.
             </h2>
             <p className="mt-2 text-xs leading-6 text-[var(--muted)]">
-              Powered by Sarvam 105B, Sarvam Prism second-opinion blocker classification, Saaras speech-to-text, Bulbul voice output, and Mayura translation.
+              Powered by Sarvam 105B, Sarvam Prism second-opinion blocker classification, Saaras speech-to-text, Bulbul voice output, Mayura translation, Document AI, Content Studio, and Voice Agents.
             </p>
           </div>
 

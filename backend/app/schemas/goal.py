@@ -35,6 +35,7 @@ class GoalAnalysis(BaseModel):
     remembered: str = ""
     prism_type: str = ""
     prism_probability: float = 0
+    trace: list[dict] = Field(default_factory=list)
 
 
 class ResolveRequest(GoalRequest):
@@ -47,6 +48,7 @@ class Draft(BaseModel):
     title: str = Field(min_length=1)
     content: str = Field(min_length=1)
     next_step: str
+    trace: list[dict] = Field(default_factory=list)
 
 
 class GoalPlanOut(BaseModel):
