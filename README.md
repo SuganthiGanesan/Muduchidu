@@ -9,7 +9,7 @@ An AI follow-through agent for procrastinators, built end to end on <a href="htt
 
 <p align="center">
   <a href="https://muduchidu.vercel.app/"><b>Open Live App →</b></a> ·
-  <a href="https://youtu.be/DmGuODepBPg"><b>Watch Demo Video</b></a> ·
+  <a href="https://youtu.be/DmGuODepBPg"><b>Watch Demo Video (with AI Voiceover)</b></a> ·
   <a href="#all-screens-explained"><b>All 15 Screens</b></a> ·
   <a href="#how-mudichidu-is-different-from-existing-tools"><b>Why It's Different</b></a> ·
   <a href="#how-mudichidu-uses-all-11-sarvam-ai-products"><b>11 Sarvam Products</b></a>

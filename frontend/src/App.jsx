@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import {
   clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
-  getStoredUser, getTasks, isGuestMode, logoutUser, setAuthSession, setGuestMode,
+  getStoredUser, getTasks, isGuestMode, LANGUAGES, logoutUser, setAuthSession,
+  setGuestMode, updateProfile, updateSettings,
 } from "./api";
 import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
@@ -124,6 +125,18 @@ export default function App() {
     const timer = setInterval(pollTasks, 25000);
     return () => clearInterval(timer);
   }, [view, workspaceEpoch, showAuthScreen]);
+
+  useEffect(() => {
+    if (showAuthScreen) return;
+    function onKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setChatDrawerOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAuthScreen]);
 
   useEffect(() => {
     if (settings?.browser_notifications === false) return;
@@ -381,6 +394,31 @@ export default function App() {
 
           <div className="topbar-right relative">
             <span className="hide-sm text-xs font-semibold text-[var(--text-soft)]">{todayFormatted}</span>
+            <select
+              aria-label="Workspace language"
+              title="Switch coaching & voice language"
+              className="hide-sm field !w-auto !min-h-8 !py-1 !px-2.5 text-xs font-semibold"
+              value={settings?.preferred_language || "English"}
+              onChange={async (e) => {
+                const preferred_language = e.target.value;
+                setSettings((prev) => ({ ...(prev || {}), preferred_language }));
+                try {
+                  const updated = await updateSettings({ preferred_language });
+                  setSettings(updated);
+                  if (authUser) {
+                    const prof = await updateProfile({ preferred_language });
+                    if (prof?.user) {
+                      setAuthSession(getAuthToken(), prof.user);
+                      setAuthUser(prof.user);
+                    }
+                  }
+                } catch {}
+              }}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l} value={l}>{l}</option>
+              ))}
+            </select>
             <button
               type="button"
               className="hide-sm status-pill cursor-pointer"
@@ -503,6 +541,7 @@ export default function App() {
           className="fixed bottom-5 right-5 z-40 btn shadow-2xl !rounded-full !px-5 !min-h-11"
         >
           <MessageSquareText size={16} /> Ask Assistant
+          <span className="hide-sm text-[10px] opacity-75 border border-white/25 rounded px-1.5 py-0.5">Ctrl+K</span>
         </button>
       )}
 

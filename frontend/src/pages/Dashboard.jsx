@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { getDailyRecommendation, getDashboard } from "../api";
 import { TaskBreakdownDonut, WeeklyBarChart } from "../components/Charts";
+import { Speak } from "../components/Voice";
 import { SAMPLE_SCENARIOS } from "./Coach";
 
 export default function Dashboard({ onNavigate, onStartRestart, settings, onTrySample }) {
@@ -229,6 +230,12 @@ export default function Dashboard({ onNavigate, onStartRestart, settings, onTryS
             <div className="space-y-2 text-xs leading-5 text-[var(--text-soft)]">
               <p>{aiRec.recommendation}</p>
               {aiRec.reason && <p className="text-[var(--muted)]">Why: {aiRec.reason}</p>}
+              <Speak
+                text={`${aiRec.headline}. ${aiRec.recommendation}`}
+                language={settings?.preferred_language || "English"}
+                speaker={settings?.voice_speaker || "priya"}
+                label="Hear focus (Bulbul)"
+              />
             </div>
           ) : (
             <p className="text-xs leading-5 text-[var(--muted)]">
