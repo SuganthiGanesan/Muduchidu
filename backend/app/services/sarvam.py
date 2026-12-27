@@ -53,7 +53,7 @@ class SarvamError(Exception):
         self.status = status
 
 
-async def ask(system: str, user: str, model, transport=None, model_id: str = config.MODEL):
+async def ask_once(system: str, user: str, model, transport=None, model_id: str = config.MODEL):
     key = config.api_key()
     if not key:
         raise SarvamError("SARVAM_API_KEY is missing. Add it to backend/.env.", 503)
@@ -84,6 +84,16 @@ async def ask(system: str, user: str, model, transport=None, model_id: str = con
     except (ValueError, KeyError, IndexError, TypeError, ValidationError) as e:
         log.error("Unreadable Sarvam reply: %s | body: %s", e, r.text[:3000])
         raise SarvamError("Sarvam returned an unreadable answer. Try again.")
+
+
+async def ask(system: str, user: str, model, transport=None, model_id: str = config.MODEL):
+    """Retry once on a temporary failure or an unreadable reply."""
+    try:
+        return await ask_once(system, user, model, transport, model_id)
+    except SarvamError as e:
+        if e.status != 502:  # missing key or timeout: retrying will not help
+            raise
+        return await ask_once(system, user, model, transport, model_id)
 
 
 async def analyze(

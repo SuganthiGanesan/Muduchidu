@@ -68,7 +68,7 @@ async def speak(payload: SpeakRequest):
         json={
             "text": payload.text,
             "model": "bulbul:v3",
-            "speaker": payload.speaker or "shubh",
+            "speaker": payload.speaker if payload.speaker in {"shubh", "ritu", "priya", "neha", "rahul", "pooja", "simran", "kavya"} else "shubh",
             "target_language_code": CODES[payload.language],
         },
     )

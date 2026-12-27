@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { clearVisitorData, exportVisitorData, getVisitorId, LANGUAGES, updateSettings } from "../api";
 
-const SPEAKERS = ["shubh", "anushka", "abhilash", "manisha", "vidya", "arya", "karun", "hitesh"];
+const SPEAKERS = ["shubh", "ritu", "priya", "neha", "rahul", "pooja", "simran", "kavya"];
 
 export default function Settings({ settings, onSettingsUpdated }) {
   const initialTheme = ["warm-ivory", "soft-sand", "linen-cream"].includes(settings?.theme_variant)

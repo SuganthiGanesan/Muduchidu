@@ -15,7 +15,7 @@ class SettingsUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
     preferred_language: Language | None = None
     voice_auto_speak: bool | None = None
-    voice_speaker: Literal["shubh", "anushka", "abhilash", "manisha", "vidya", "arya", "karun", "hitesh"] | None = None
+    voice_speaker: Literal["shubh", "ritu", "priya", "neha", "rahul", "pooja", "simran", "kavya"] | None = None
     browser_notifications: bool | None = None
     memory_enabled: bool | None = None
     theme_variant: Literal["warm-ivory", "soft-sand", "linen-cream", "navy-amber", "midnight-slate", "deep-obsidian"] | None = None

@@ -1,7 +1,9 @@
 import os
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.routes.coach import router as coach_router
 from app.routes.dashboard import router as dashboard_router
@@ -52,3 +54,8 @@ app.include_router(document_router)
 app.include_router(dub_router)
 app.include_router(coach_router)
 app.include_router(review_router)
+
+# In production, serve the built frontend from the same service (after `npm run build`).
+DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")

@@ -17,6 +17,9 @@ AI_PREFIXES = (
     "/api/dashboard/recommendation",
     "/api/schedule/recommend",
     "/api/review",
+    "/api/dub",
+    "/api/document/",
+    "/api/sarvam/",
 )
 
 
@@ -78,6 +81,9 @@ async def rate_limit_middleware(request: Request, call_next):
         client_host = request.client.host if request.client else "local"
         key = visitor if visitor and VISITOR_RE.match(visitor) else client_host
         allowed, retry_after = rate_limiter.check(key, path)
+        # A visitor ID can be faked, so AI calls are also capped per network address.
+        if allowed and rate_limiter._is_ai_path(path) and key != client_host:
+            allowed, retry_after = rate_limiter.check(f"ip:{client_host}", path)
         if not allowed:
             return JSONResponse(
                 status_code=429,
