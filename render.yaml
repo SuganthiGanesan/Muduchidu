@@ -11,6 +11,8 @@ services:
         value: "3.11.11"
       - key: SARVAM_API_KEY
         sync: false
+      - key: MUDICHIDU_GUEST_SECRET
+        generateValue: true
       - key: ALLOWED_ORIGINS
         value: "https://muduchidu.vercel.app"
       - key: SARVAM_AGENT_API_KEY

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, LogIn, LogOut, Save, ShieldCheck, Trash2, UserCheck } from "lucide-react";
 import {
-  clearVisitorData, exportVisitorData, getVisitorId, LANGUAGES,
+  clearVisitorData, exportVisitorData, getLegacyVisitorId, getVisitorId, LANGUAGES,
   setAuthSession, getAuthToken, updateProfile, updateSettings,
 } from "../api";
 
@@ -252,8 +252,13 @@ export default function Settings({
           <h2 className="section-title">Visitor Isolation &amp; Data Management</h2>
         </div>
         <p className="text-xs text-[var(--muted)]">
-          Your workspace data is isolated under ID <code className="text-orange-700 font-semibold">{authUser?.visitor_id || getVisitorId()}</code> so other visitors cannot access your tasks, goals, or memory.
+          Your workspace data is isolated under ID <code className="text-orange-700 font-semibold">{authUser?.visitor_id || getVisitorId() || "Pending"}</code> so other visitors cannot access your tasks, goals, or memory.
         </p>
+        {!authUser && getLegacyVisitorId() && (
+          <p className="text-xs rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3 text-[var(--text-soft)]">
+            A previous unsigned browser visitor ID (<code className="font-semibold">{getLegacyVisitorId()}</code>) was preserved locally when upgrading to signed guest sessions. Its rows remain intact in the database, while new guest sessions are protected by a server-signed token.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-secondary btn-sm" onClick={handleExport}>
             <Download size={13} /> Export My Data (JSON)

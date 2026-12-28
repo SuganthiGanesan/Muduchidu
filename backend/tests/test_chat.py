@@ -3,8 +3,12 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.routes import tasks
 from app.schemas.goal import ChatAction, ChatReplyOut
-from app.security import rate_limiter
+from app.security import rate_limiter, sign_guest_id
 from app.services import sarvam
+
+
+def _guest_headers(vid: str) -> dict[str, str]:
+    return {"X-Visitor-Id": vid, "X-Guest-Token": sign_guest_id(vid)}
 
 
 def _client(tmp_path, monkeypatch):
@@ -15,7 +19,7 @@ def _client(tmp_path, monkeypatch):
 
 def test_chat_executes_actions_and_persists_history(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    headers = {"X-Visitor-Id": "v_chat_1"}
+    headers = _guest_headers("v_chat_1")
 
     async def fake_chat(context_text, user_message, language="English"):
         return ChatReplyOut(
@@ -68,7 +72,7 @@ def test_chat_executes_actions_and_persists_history(tmp_path, monkeypatch):
 
 def test_chat_reports_schedule_conflict_safely(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    headers = {"X-Visitor-Id": "v_chat_conflict"}
+    headers = _guest_headers("v_chat_conflict")
 
     assert client.post("/api/schedule", json={
         "title": "Existing meeting",
@@ -101,8 +105,8 @@ def test_chat_reports_schedule_conflict_safely(tmp_path, monkeypatch):
 
 def test_chat_complete_task_and_visitor_isolation(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    h1 = {"X-Visitor-Id": "v_chat_a"}
-    h2 = {"X-Visitor-Id": "v_chat_b"}
+    h1 = _guest_headers("v_chat_a")
+    h2 = _guest_headers("v_chat_b")
 
     tid = client.post("/api/tasks", json={"title": "Submit hackathon form"}, headers=h1).json()["id"]
 

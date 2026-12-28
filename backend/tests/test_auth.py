@@ -86,38 +86,47 @@ def test_register_login_profile_and_remembered_details(tmp_path, monkeypatch):
 def test_bearer_isolation_and_guest_claim(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
 
-    # Guest creates a task before registering
-    guest_headers = {"X-Visitor-Id": "v_guest_abc123"}
+    # Guest bootstraps a cryptographically signed guest session and creates a task
+    guest_boot = client.post("/api/auth/guest")
+    assert guest_boot.status_code == 200
+    guest_data = guest_boot.json()
+    guest_vid = guest_data["visitor_id"]
+    guest_tok = guest_data["guest_token"]
+    guest_headers = {"X-Visitor-Id": guest_vid, "X-Guest-Token": guest_tok}
     assert client.post("/api/tasks", json={"title": "Guest task"}, headers=guest_headers).status_code == 201
 
+    # Separate attacker client attempting to steal guest_vid WITHOUT signed guest_token/cookie gets no migration
+    attacker_client = TestClient(app)
+    reg_b = attacker_client.post(
+        "/api/auth/register",
+        json={
+            "name": "User B",
+            "email": "userb@example.com",
+            "password": "password2",
+            "guest_visitor_id": guest_vid,
+            "claim_guest": True,
+        },
+    ).json()
+    assert reg_b["migrated_from_guest"] is False
+
+    # Real guest client WITH signed guest_token/cookie claims the guest task cleanly
     reg_a = client.post(
         "/api/auth/register",
         json={
             "name": "User A",
             "email": "usera@example.com",
             "password": "password1",
-            "guest_visitor_id": "v_guest_abc123",
+            "guest_visitor_id": guest_vid,
+            "guest_token": guest_tok,
             "claim_guest": True,
         },
     ).json()
     assert reg_a["migrated_from_guest"] is True
 
-    reg_b = client.post(
-        "/api/auth/register",
-        json={
-            "name": "User B",
-            "email": "userb@example.com",
-            "password": "password2",
-            "guest_visitor_id": "v_guest_abc123",
-            "claim_guest": True,
-        },
-    ).json()
-    assert reg_b["migrated_from_guest"] is False
-
-    ha = {"Authorization": f"Bearer {reg_a['token']}", "X-Visitor-Id": "shared_browser_fallback"}
-    hb = {"Authorization": f"Bearer {reg_b['token']}", "X-Visitor-Id": "shared_browser_fallback"}
+    ha = {"Authorization": f"Bearer {reg_a['token']}", "X-Visitor-Id": guest_vid, "X-Guest-Token": guest_tok}
+    hb = {"Authorization": f"Bearer {reg_b['token']}", "X-Visitor-Id": guest_vid, "X-Guest-Token": guest_tok}
 
     tasks_a = client.get("/api/tasks", headers=ha).json()
-    tasks_b = client.get("/api/tasks", headers=hb).json()
+    tasks_b = attacker_client.get("/api/tasks", headers=hb).json()
     assert [t["title"] for t in tasks_a] == ["Guest task"]
     assert tasks_b == []

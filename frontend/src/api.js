@@ -1,8 +1,12 @@
 const VISITOR_KEY = "mudichidu_visitor_id";
+const GUEST_TOKEN_KEY = "mudichidu_guest_token";
+const LEGACY_VISITOR_KEY = "mudichidu_legacy_visitor_id";
 const AUTH_TOKEN_KEY = "mudichidu_auth_token";
 const AUTH_USER_KEY = "mudichidu_auth_user";
 const GUEST_MODE_KEY = "mudichidu_guest_mode";
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
+let guestBootstrapPromise = null;
 
 function isLocalHost() {
   return (
@@ -13,6 +17,27 @@ function isLocalHost() {
 
 export function getAuthToken() {
   return localStorage.getItem(AUTH_TOKEN_KEY) || "";
+}
+
+export function getGuestToken() {
+  return localStorage.getItem(GUEST_TOKEN_KEY) || "";
+}
+
+export function getLegacyVisitorId() {
+  return localStorage.getItem(LEGACY_VISITOR_KEY) || "";
+}
+
+export function setGuestSession(guestToken, visitorId = "") {
+  if (!guestToken) return;
+  const resolvedId = visitorId || guestToken.split(".")[0] || "";
+  const prev = localStorage.getItem(VISITOR_KEY);
+  if (prev && prev !== resolvedId && !prev.startsWith("g_") && !localStorage.getItem(LEGACY_VISITOR_KEY)) {
+    localStorage.setItem(LEGACY_VISITOR_KEY, prev);
+  }
+  localStorage.setItem(GUEST_TOKEN_KEY, guestToken);
+  if (resolvedId) {
+    localStorage.setItem(VISITOR_KEY, resolvedId);
+  }
 }
 
 export function getStoredUser() {
@@ -48,36 +73,22 @@ export function setGuestMode(enabled) {
 }
 
 export function getVisitorId() {
-  let id = localStorage.getItem(VISITOR_KEY);
-  if (!id || !/^[a-zA-Z0-9_-]{3,64}$/.test(id)) {
-    const rand =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
-        : Math.random().toString(36).slice(2, 14) + Date.now().toString(36);
-    id = `v_${rand}`;
-    localStorage.setItem(VISITOR_KEY, id);
+  const gt = getGuestToken();
+  if (gt && gt.includes(".")) {
+    const id = gt.split(".")[0];
+    if (localStorage.getItem(VISITOR_KEY) !== id) {
+      localStorage.setItem(VISITOR_KEY, id);
+    }
+    return id;
   }
-  return id;
+  return localStorage.getItem(VISITOR_KEY) || "";
 }
 
-export async function apiFetch(path, options = {}) {
-  const headers = new Headers(options.headers || {});
-  const token = getAuthToken();
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  headers.set("X-Visitor-Id", getVisitorId());
-  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const method = (options.method || "GET").toUpperCase();
-  const url = `${API_BASE_URL}${path}`;
-
+async function fetchWithWakeRetry(url, fetchOptions, method = "GET") {
   let res;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      res = await fetch(url, { ...options, headers });
+      res = await fetch(url, fetchOptions);
     } catch {
       if (attempt === 0 && method === "GET") {
         await new Promise((r) => setTimeout(r, 2000));
@@ -95,6 +106,81 @@ export async function apiFetch(path, options = {}) {
     }
     break;
   }
+  return res;
+}
+
+export async function ensureGuestSession() {
+  const existing = getGuestToken();
+  if (existing && existing.includes(".")) return existing;
+
+  // Preserve any pre-upgrade unsigned visitor ID reference before rotating to a server-signed guest session.
+  const unsigned = localStorage.getItem(VISITOR_KEY);
+  if (unsigned && !unsigned.startsWith("g_") && !localStorage.getItem(LEGACY_VISITOR_KEY)) {
+    localStorage.setItem(LEGACY_VISITOR_KEY, unsigned);
+  }
+
+  if (!guestBootstrapPromise) {
+    guestBootstrapPromise = (async () => {
+      const res = await fetchWithWakeRetry(
+        `${API_BASE_URL}/api/auth/guest`,
+        { method: "POST", credentials: "same-origin" },
+        "GET",
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.guest_token) {
+        throw new Error(data?.detail || "Could not initialize secure guest session.");
+      }
+      setGuestSession(data.guest_token, data.visitor_id);
+      return data.guest_token;
+    })().finally(() => {
+      guestBootstrapPromise = null;
+    });
+  }
+  return guestBootstrapPromise;
+}
+
+export async function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const token = getAuthToken();
+  const skipGuestBootstrap =
+    Boolean(token) ||
+    path.startsWith("/api/auth/login") ||
+    path.startsWith("/api/auth/register") ||
+    path.startsWith("/api/auth/guest") ||
+    path.startsWith("/api/health") ||
+    path.startsWith("/api/system/capabilities");
+
+  if (token) {
+    if (!headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  } else if (!skipGuestBootstrap) {
+    const guestTok = await ensureGuestSession();
+    headers.set("X-Guest-Token", guestTok);
+    headers.set("X-Visitor-Id", getVisitorId());
+  } else {
+    const gt = getGuestToken();
+    if (gt) {
+      headers.set("X-Guest-Token", gt);
+      headers.set("X-Visitor-Id", getVisitorId());
+    }
+  }
+
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const method = (options.method || "GET").toUpperCase();
+  const url = `${API_BASE_URL}${path}`;
+  const res = await fetchWithWakeRetry(url, { ...options, credentials: "same-origin", headers }, method);
+
+  if (!token) {
+    const issuedToken = res.headers.get("X-Guest-Token");
+    const issuedId = res.headers.get("X-Visitor-Id");
+    if (issuedToken) {
+      setGuestSession(issuedToken, issuedId || "");
+    }
+  }
 
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("audio/")) {
@@ -105,6 +191,9 @@ export async function apiFetch(path, options = {}) {
   if (!res.ok) {
     if (res.status === 401 && token && !path.startsWith("/api/auth/login")) {
       clearAuthSession();
+    }
+    if (res.status === 403 && !token && getGuestToken() && typeof data?.detail === "string" && data.detail.toLowerCase().includes("guest session")) {
+      localStorage.removeItem(GUEST_TOKEN_KEY);
     }
     if (res.status === 404 && !API_BASE_URL && !isLocalHost() && path.startsWith("/api/")) {
       throw new Error(
@@ -218,9 +307,17 @@ export const translateText = (text, language) =>
 
 // Authentication & Remembered Profile
 export const registerUser = (body) =>
-  jsonReq("/api/auth/register", "POST", { ...body, guest_visitor_id: getVisitorId() });
+  jsonReq("/api/auth/register", "POST", {
+    ...body,
+    guest_visitor_id: getVisitorId() || null,
+    guest_token: getGuestToken() || null,
+  });
 export const loginUser = (body) =>
-  jsonReq("/api/auth/login", "POST", { ...body, guest_visitor_id: getVisitorId() });
+  jsonReq("/api/auth/login", "POST", {
+    ...body,
+    guest_visitor_id: getVisitorId() || null,
+    guest_token: getGuestToken() || null,
+  });
 export const getMe = () => apiFetch("/api/auth/me");
 export const logoutUser = () => apiFetch("/api/auth/logout", { method: "POST" }).catch(() => ({ ok: true }));
 export const updateProfile = (body) => jsonReq("/api/auth/profile", "PATCH", body);

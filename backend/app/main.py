@@ -29,12 +29,14 @@ from app.security import rate_limit_middleware
 app = FastAPI(title="MUDICHIDU")
 
 origins = [o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+has_wildcard_origin = "*" in origins or not origins
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins or ["*"],
-    allow_credentials=False,
+    allow_credentials=not has_wildcard_origin,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Guest-Token", "X-Visitor-Id"],
 )
 app.middleware("http")(rate_limit_middleware)
 

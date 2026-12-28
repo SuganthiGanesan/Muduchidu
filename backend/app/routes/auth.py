@@ -9,7 +9,17 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.db import insert, run
-from app.security import VISITOR_RE, hash_session_token, resolve_authenticated_user
+from app.security import (
+    GUEST_COOKIE_NAME,
+    VISITOR_RE,
+    client_ip,
+    extract_verified_guest,
+    hash_session_token,
+    mint_guest_session,
+    rate_limiter,
+    resolve_authenticated_user,
+    verify_guest_token,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -125,6 +135,7 @@ class RegisterIn(BaseModel):
     password: str = Field(..., min_length=6, max_length=128)
     preferred_language: str = Field(default="English", max_length=40)
     guest_visitor_id: str | None = Field(default=None, max_length=64)
+    guest_token: str | None = Field(default=None, max_length=256)
     claim_guest: bool = True
 
 
@@ -132,12 +143,62 @@ class LoginIn(BaseModel):
     email: str = Field(..., min_length=3, max_length=160)
     password: str = Field(..., min_length=1, max_length=128)
     guest_visitor_id: str | None = Field(default=None, max_length=64)
+    guest_token: str | None = Field(default=None, max_length=256)
     merge_guest: bool = False
 
 
 class ProfileUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     preferred_language: str | None = Field(default=None, min_length=1, max_length=40)
+
+
+def _verified_guest_id_for_migration(
+    request: Request,
+    body_guest_token: str | None,
+    body_guest_visitor_id: str | None,
+) -> str | None:
+    """Verify signed guest token ownership before migrating any guest workspace data."""
+    candidate = (
+        (body_guest_token or "").strip()
+        or (request.headers.get("x-guest-token") or "").strip()
+        or (request.cookies.get(GUEST_COOKIE_NAME) or "").strip()
+    )
+    if not candidate:
+        return None
+    verified_id = verify_guest_token(candidate)
+    if not verified_id:
+        raise HTTPException(403, "Invalid guest session token for workspace migration.")
+    claimed_id = (body_guest_visitor_id or "").strip()
+    if claimed_id and claimed_id != verified_id:
+        raise HTTPException(403, "Guest visitor identifier does not match signed guest token.")
+    return verified_id
+
+
+@router.post("/guest")
+def bootstrap_guest(request: Request):
+    """Issue or reuse a server-signed guest workspace identity & cookie."""
+    if "authorization" in request.headers:
+        resolve_authenticated_user(request, required=True)
+        raise HTTPException(400, "Authenticated users do not require a guest workspace.")
+
+    existing_vid, existing_tok = extract_verified_guest(request, enforce_on_invalid=True)
+    if existing_vid and existing_tok:
+        request.state.issued_guest_id = existing_vid
+        request.state.issued_guest_token = existing_tok
+        return {"visitor_id": existing_vid, "guest_token": existing_tok, "reused": True}
+
+    allowed, retry_after = rate_limiter.check_guest_bootstrap(client_ip(request))
+    if not allowed:
+        raise HTTPException(
+            429,
+            f"Too many new guest sessions created. Try again in {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    vid, token = mint_guest_session()
+    request.state.issued_guest_id = vid
+    request.state.issued_guest_token = token
+    return {"visitor_id": vid, "guest_token": token, "reused": False}
 
 
 @router.post("/register")
@@ -167,8 +228,8 @@ def register(body: RegisterIn, request: Request):
         (email, name, password_hash, salt, visitor_id, preferred_language, now, now),
     )
 
-    guest_id = body.guest_visitor_id or request.headers.get("x-visitor-id")
-    migrated = _migrate_guest_workspace(guest_id, visitor_id) if body.claim_guest else False
+    guest_id = _verified_guest_id_for_migration(request, body.guest_token, body.guest_visitor_id)
+    migrated = _migrate_guest_workspace(guest_id, visitor_id) if (body.claim_guest and guest_id) else False
     _ensure_user_settings(visitor_id, name, preferred_language)
 
     token, expires_at = _create_session(user_id)
@@ -196,8 +257,9 @@ def login(body: LoginIn, request: Request):
 
     migrated = False
     if body.merge_guest:
-        guest_id = body.guest_visitor_id or request.headers.get("x-visitor-id")
-        migrated = _migrate_guest_workspace(guest_id, user["visitor_id"])
+        guest_id = _verified_guest_id_for_migration(request, body.guest_token, body.guest_visitor_id)
+        if guest_id:
+            migrated = _migrate_guest_workspace(guest_id, user["visitor_id"])
 
     token, expires_at = _create_session(user["id"])
     refreshed, _ = run("select * from users where id=?", (user["id"],))

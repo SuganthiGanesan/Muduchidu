@@ -3,8 +3,13 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.routes import tasks
-from app.security import rate_limiter
+from app.security import rate_limiter, sign_guest_id
 from app.services import sarvam
+
+
+def _guest_headers(vid: str) -> dict[str, str]:
+    tok = sign_guest_id(vid)
+    return {"X-Visitor-Id": vid, "X-Guest-Token": tok}
 
 
 def _client(tmp_path, monkeypatch):
@@ -15,8 +20,8 @@ def _client(tmp_path, monkeypatch):
 
 def test_visitor_isolation(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    h1 = {"X-Visitor-Id": "visitor_alpha_1"}
-    h2 = {"X-Visitor-Id": "visitor_beta_2"}
+    h1 = _guest_headers("visitor_alpha_1")
+    h2 = _guest_headers("visitor_beta_2")
 
     assert client.post("/api/tasks", json={"title": "Alpha task"}, headers=h1).status_code == 201
     assert client.post("/api/goals-manage", json={"title": "Alpha goal"}, headers=h1).status_code == 201
@@ -44,15 +49,22 @@ def test_legacy_db_migration_preserves_data(tmp_path, monkeypatch):
     rate_limiter.reset()
     client = TestClient(app)
 
-    t_rows = client.get("/api/tasks").json()
-    assert len(t_rows) == 1 and t_rows[0]["title"] == "Legacy preserved task"
-    h_rows = client.get("/api/history").json()
-    assert len(h_rows) == 1 and h_rows[0]["goal"] == "Legacy goal"
+    # Unauthenticated request without visitor token must NOT access legacy 'default' rows
+    assert client.get("/api/tasks").json() == []
+    assert client.get("/api/history").json() == []
+
+    # Legacy rows are still safely preserved in SQLite under 'default'
+    with sqlite3.connect(db_file) as con:
+        con.row_factory = sqlite3.Row
+        t_rows = con.execute("select title, visitor_id from tasks").fetchall()
+        h_rows = con.execute("select goal, visitor_id from sessions").fetchall()
+    assert len(t_rows) == 1 and t_rows[0]["title"] == "Legacy preserved task" and t_rows[0]["visitor_id"] == "default"
+    assert len(h_rows) == 1 and h_rows[0]["goal"] == "Legacy goal" and h_rows[0]["visitor_id"] == "default"
 
 
 def test_goals_milestones_and_dashboard(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    h = {"X-Visitor-Id": "visitor_goals"}
+    h = _guest_headers("visitor_goals")
 
     r = client.post("/api/goals-manage", json={
         "title": "Launch hackathon demo",
@@ -77,7 +89,7 @@ def test_goals_milestones_and_dashboard(tmp_path, monkeypatch):
 
 def test_schedule_conflict_detection(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    h = {"X-Visitor-Id": "visitor_sched"}
+    h = _guest_headers("visitor_sched")
 
     r1 = client.post("/api/schedule", json={
         "title": "Deep work", "block_date": "2026-12-27", "start_time": "09:00", "end_time": "10:30"
@@ -97,7 +109,7 @@ def test_schedule_conflict_detection(tmp_path, monkeypatch):
 
 def test_recovery_outcome_and_insights_gating(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    h = {"X-Visitor-Id": "visitor_rec"}
+    h = _guest_headers("visitor_rec")
 
     # Insufficient data initially
     ins = client.get("/api/insights", headers=h).json()
@@ -129,7 +141,7 @@ def test_recovery_outcome_and_insights_gating(tmp_path, monkeypatch):
 
 def test_rescue_email_and_settings(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    h = {"X-Visitor-Id": "visitor_tools"}
+    h = _guest_headers("visitor_tools")
 
     async def fake_ask(system, user, model, **kwargs):
         if "feasible" in model.model_fields:
