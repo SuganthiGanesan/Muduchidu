@@ -139,6 +139,10 @@ Every navigation item in MUDICHIDU maps to a live backend-backed view. Below is 
 
 ### 0. Sign In / Create Account ([`Auth.jsx`](frontend/src/pages/Auth.jsx))
 
+<p align="center">
+  <img src="docs/auth.png" width="760" alt="MUDICHIDU Sign In and Create Account page with 1-click Guest Mode and scrypt security" />
+</p>
+
 - **Purpose**: Remembers your personal details (display name, email, preferred language, Bulbul voice speaker, theme shade) and keeps all your goals, tasks, schedules, memory notes, and blocker history intact across browsers and devices.
 - **How it works**:
   - **Create Account**: Validates email format, hashes passwords server-side with `hashlib.scrypt` + per-user random salt, provisions an isolated `u_<hex>` workspace, initializes `user_settings`, and optionally migrates existing Guest tasks/goals/memory into your new account (`claim_guest`).
@@ -187,6 +191,10 @@ Every navigation item in MUDICHIDU maps to a live backend-backed view. Below is 
 ---
 
 ### 3. Chat Assistant ([`ChatAssistant.jsx`](frontend/src/pages/ChatAssistant.jsx) & Quick Drawer)
+
+<p align="center">
+  <img src="docs/chat.png" width="760" alt="Chat Assistant executing task creation and tomorrow scheduling with Sarvam AI Pipeline Trace" />
+</p>
 
 - **Purpose**: One conversational command bar that both answers questions grounded in your real records and performs workspace actions on your behalf.
 - **What is on this screen**:
@@ -442,7 +450,7 @@ mudichidu-app/
 │       ├── components/            # ChatPanel, FiveMinuteRestartModal, DubMessage, VoiceCoach, DocumentUpload, ...
 │       └── pages/                 # Auth, Dashboard, Coach, ChatAssistant, Goals, Tasks, ActionHub,
 │                                  # Scheduler, Reminders, Memory, History, Insights, EmailAssistant, DeadlineRescue, Settings
-└── docs/                          # Logo + 10 verified app screenshots
+└── docs/                          # Logo + 12 verified app screenshots
 ```
 
 ## API reference

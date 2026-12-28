@@ -129,10 +129,13 @@ rate_limiter = SlidingWindowLimiter()
 
 async def rate_limit_middleware(request: Request, call_next):
     """Apply rate limiting to /api/* endpoints."""
+    if request.method == "OPTIONS":
+        return await call_next(request)
     path = request.url.path
     if path.startswith("/api/"):
         visitor = (request.headers.get("x-visitor-id") or "").strip()
-        client_host = request.client.host if request.client else "local"
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        client_host = forwarded or (request.client.host if request.client else "local")
         key = visitor if visitor and VISITOR_RE.match(visitor) else client_host
         allowed, retry_after = rate_limiter.check(key, path)
         # A visitor ID can be faked, so AI calls are also capped per network address.
