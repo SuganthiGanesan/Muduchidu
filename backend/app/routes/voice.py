@@ -14,11 +14,53 @@ CODES = {
     "Bengali": "bn-IN", "Marathi": "mr-IN", "Gujarati": "gu-IN", "Punjabi": "pa-IN", "Odia": "od-IN",
 }
 
+DEFAULT_V4_SPEAKER = "shubh_en_recovery"
+
+LEGACY_SPEAKER_MAP = {
+    "shubh": "shubh_en_recovery",
+    "ritu": "ritu_en_edtech",
+    "priya": "priya_hi_recovery",
+    "neha": "neha_en_customer",
+    "rahul": "rahul_hi_conversational",
+    "pooja": "pooja_te_conversation",
+    "simran": "simran_en_recovery",
+    "kavya": "kavya_hi_conversational",
+}
+
+V4_SPEAKERS = (
+    "shubh_en_recovery",
+    "simran_en_recovery",
+    "ritu_en_edtech",
+    "neha_en_customer",
+    "sanchita_en_recovery",
+    "dev_en_recovery",
+    "rohan_en_recovery",
+    "shubh_enhi_companion",
+    "simran_enhi_companion",
+    "priya_hi_recovery",
+    "rahul_hi_conversational",
+    "kavya_hi_conversational",
+    "pooja_te_conversation",
+    "gokul_ta_narration",
+    "vijay_ta_narration",
+)
+
+
+def resolve_bulbul_speaker(speaker: str | None) -> str:
+    """Resolve both curated bulbul:v4-flash persona IDs and legacy v3 names cleanly."""
+    clean = (speaker or "").strip()
+    if clean in LEGACY_SPEAKER_MAP:
+        return LEGACY_SPEAKER_MAP[clean]
+    if clean in V4_SPEAKERS:
+        return clean
+    return DEFAULT_V4_SPEAKER
+
 
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2500)
     language: Language = "English"
-    speaker: str = "shubh"
+    speaker: str = DEFAULT_V4_SPEAKER
+    pace: float = Field(default=1.0, ge=0.5, le=2.0)
 
 
 async def call(path: str, **kwargs):
@@ -67,9 +109,11 @@ async def speak(payload: SpeakRequest):
         "/text-to-speech",
         json={
             "text": payload.text,
-            "model": "bulbul:v3",
-            "speaker": payload.speaker if payload.speaker in {"shubh", "ritu", "priya", "neha", "rahul", "pooja", "simran", "kavya"} else "shubh",
-            "target_language_code": CODES[payload.language],
+            "model": "bulbul:v4-flash",
+            "speaker": resolve_bulbul_speaker(payload.speaker),
+            "language_code": CODES[payload.language],
+            "pace": payload.pace,
+            "enable_preprocessing": True,
         },
     )
     return Response(base64.b64decode(data["audios"][0]), media_type="audio/wav")

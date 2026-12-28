@@ -525,6 +525,7 @@ export default function App() {
 
       <FiveMinuteRestartModal
         session={restartSession}
+        settings={settings}
         onClose={() => setRestartSession(null)}
         onCompleted={() => getTasks().then(setTasks).catch(() => {})}
         onStillStuck={() => {

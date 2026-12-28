@@ -233,7 +233,7 @@ export default function Dashboard({ onNavigate, onStartRestart, settings, onTryS
               <Speak
                 text={`${aiRec.headline}. ${aiRec.recommendation}`}
                 language={settings?.preferred_language || "English"}
-                speaker={settings?.voice_speaker || "priya"}
+                speaker={settings?.voice_speaker || "shubh_en_recovery"}
                 label="Hear focus (Bulbul)"
               />
             </div>

@@ -298,10 +298,48 @@ export const exportVisitorData = () => apiFetch("/api/settings/export");
 export const clearVisitorData = (scope) =>
   apiFetch(`/api/settings/data?scope=${encodeURIComponent(scope)}`, { method: "DELETE" });
 
+export const DEFAULT_VOICE_SPEAKER = "shubh_en_recovery";
+
+const LEGACY_SPEAKER_MAP = {
+  shubh: "shubh_en_recovery",
+  ritu: "ritu_en_edtech",
+  priya: "priya_hi_recovery",
+  neha: "neha_en_customer",
+  rahul: "rahul_hi_conversational",
+  pooja: "pooja_te_conversation",
+  simran: "simran_en_recovery",
+  kavya: "kavya_hi_conversational",
+};
+
+export const BULBUL_SPEAKERS = [
+  { id: "shubh_en_recovery", label: "Shubh · EN Recovery (Default)" },
+  { id: "simran_en_recovery", label: "Simran · EN Recovery" },
+  { id: "ritu_en_edtech", label: "Ritu · EN Coach" },
+  { id: "neha_en_customer", label: "Neha · EN Warm" },
+  { id: "sanchita_en_recovery", label: "Sanchita · EN Support" },
+  { id: "dev_en_recovery", label: "Dev · EN Recovery" },
+  { id: "rohan_en_recovery", label: "Rohan · EN Recovery" },
+  { id: "shubh_enhi_companion", label: "Shubh · EN/HI Companion" },
+  { id: "simran_enhi_companion", label: "Simran · EN/HI Companion" },
+  { id: "priya_hi_recovery", label: "Priya · HI Recovery" },
+  { id: "rahul_hi_conversational", label: "Rahul · HI Conversational" },
+  { id: "kavya_hi_conversational", label: "Kavya · HI Conversational" },
+  { id: "pooja_te_conversation", label: "Pooja · TE Conversational" },
+  { id: "gokul_ta_narration", label: "Gokul · TA Narration" },
+  { id: "vijay_ta_narration", label: "Vijay · TA Narration" },
+];
+
+export function normalizeSpeaker(speaker) {
+  const clean = (speaker || "").trim();
+  if (clean in LEGACY_SPEAKER_MAP) return LEGACY_SPEAKER_MAP[clean];
+  if (BULBUL_SPEAKERS.some((s) => s.id === clean)) return clean;
+  return DEFAULT_VOICE_SPEAKER;
+}
+
 export const transcribeAudio = (formData, path = "/api/voice/transcribe") =>
   apiFetch(path, { method: "POST", body: formData });
-export const speakText = (text, language = "English", speaker = "shubh") =>
-  jsonReq("/api/voice/speak", "POST", { text, language, speaker });
+export const speakText = (text, language = "English", speaker = DEFAULT_VOICE_SPEAKER) =>
+  jsonReq("/api/voice/speak", "POST", { text, language, speaker: normalizeSpeaker(speaker) });
 export const translateText = (text, language) =>
   jsonReq("/api/voice/translate", "POST", { text, language });
 

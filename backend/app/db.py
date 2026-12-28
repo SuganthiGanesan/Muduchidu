@@ -159,7 +159,7 @@ def ensure_schema(con: sqlite3.Connection) -> None:
         display_name text not null default 'Explorer',
         preferred_language text not null default 'English',
         voice_auto_speak integer not null default 0,
-        voice_speaker text not null default 'shubh',
+        voice_speaker text not null default 'shubh_en_recovery',
         browser_notifications integer not null default 1,
         memory_enabled integer not null default 1,
         theme_variant text not null default 'navy-amber',

@@ -34,7 +34,7 @@ def capabilities():
             {"name": "Token Factory (Gemma 4)", "active": has_key, "role": "5-minute restart recovery steps"},
             {"name": "Sarvam Prism", "active": has_key, "role": "Second-opinion blocker classification"},
             {"name": "Saaras v4", "active": has_key, "role": "Multilingual & Tanglish voice input"},
-            {"name": "Bulbul v3", "active": has_key, "role": "Spoken coaching & restart audio"},
+            {"name": "Bulbul v4 Flash", "active": has_key, "role": "Spoken coaching & restart audio"},
             {"name": "Sarvam Dictate", "active": has_key, "role": "Clean filler-free voice notes"},
             {"name": "Mayura v1", "active": has_key, "role": "Indian language translation"},
             {"name": "Document AI", "active": has_key, "role": "Resume & PDF/image parsing"},

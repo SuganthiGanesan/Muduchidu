@@ -202,7 +202,7 @@ export default function Coach({ settings, onStartRestart, onNavigate, sampleGoal
           data={state.data}
           goal={state.goal}
           language={state.language}
-          speaker={settings?.voice_speaker || "shubh"}
+          speaker={settings?.voice_speaker || "shubh_en_recovery"}
           onStartRestart={onStartRestart}
           onNavigate={onNavigate}
         />

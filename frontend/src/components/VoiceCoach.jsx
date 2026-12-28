@@ -1,15 +1,116 @@
 import { useEffect, useRef, useState } from "react";
-import { Phone, PhoneOff, Radio } from "lucide-react";
+import { Download, Phone, PhoneOff, Radio } from "lucide-react";
 import { BrowserAudioInterface, ConversationAgent, InteractionType } from "sarvam-conv-ai-sdk/browser";
 import { apiFetch } from "../api";
+import { toWav, triggerBlobDownload } from "./Voice";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+
+class RecordingBrowserAudioInterface extends BrowserAudioInterface {
+  constructor(sampleRate = 16000, options = {}) {
+    super(sampleRate, options);
+    this.onRecordingReady = options.onRecordingReady;
+    this._recChunks = [];
+    this._recorder = undefined;
+    this._recDest = undefined;
+    this._micMixNode = undefined;
+  }
+
+  async start(inputCallback) {
+    await super.start(inputCallback);
+    this._recChunks = [];
+    if (
+      this.playbackContext &&
+      this.outputGainNode &&
+      this.mediaStream &&
+      typeof MediaRecorder !== "undefined"
+    ) {
+      this._recDest = this.playbackContext.createMediaStreamDestination();
+      this.outputGainNode.connect(this._recDest);
+      this._micMixNode = this.playbackContext.createMediaStreamSource(this.mediaStream);
+      this._micMixNode.connect(this._recDest);
+      const preferredMime = MediaRecorder.isTypeSupported?.("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "";
+      this._recorder = preferredMime
+        ? new MediaRecorder(this._recDest.stream, { mimeType: preferredMime })
+        : new MediaRecorder(this._recDest.stream);
+      this._recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) this._recChunks.push(e.data);
+      };
+      this._recorder.start(250);
+    }
+  }
+
+  async stop() {
+    let rawBlob = null;
+    if (this._recorder && this._recorder.state !== "inactive") {
+      rawBlob = await new Promise((resolve) => {
+        const rec = this._recorder;
+        const chunks = this._recChunks;
+        rec.onstop = () => {
+          resolve(chunks.length ? new Blob(chunks, { type: rec.mimeType || "audio/webm" }) : null);
+        };
+        try {
+          rec.stop();
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+    try {
+      this._micMixNode?.disconnect();
+    } catch {}
+    try {
+      this._recDest?.disconnect();
+    } catch {}
+    this._micMixNode = undefined;
+    this._recDest = undefined;
+    this._recorder = undefined;
+    this._recChunks = [];
+    await super.stop();
+    if (rawBlob && this.onRecordingReady) {
+      this.onRecordingReady(rawBlob);
+    }
+  }
+}
 
 export default function VoiceCoach() {
   const agent = useRef(null);
   const [status, setStatus] = useState("idle");
   const [lines, setLines] = useState([]);
+  const [callRecording, setCallRecording] = useState(null);
+  const [preparingRecording, setPreparingRecording] = useState(false);
   const [error, setError] = useState("");
+  const recordingUrlRef = useRef("");
+
+  function clearCallRecording() {
+    if (recordingUrlRef.current) {
+      URL.revokeObjectURL(recordingUrlRef.current);
+      recordingUrlRef.current = "";
+    }
+    setCallRecording(null);
+  }
+
+  async function finalizeRecording(rawBlob) {
+    setPreparingRecording(true);
+    try {
+      let finalBlob = rawBlob;
+      let ext = "webm";
+      try {
+        finalBlob = await toWav(rawBlob);
+        ext = "wav";
+      } catch {
+        // Keep original container if offline decode isn't supported for this stream.
+      }
+      clearCallRecording();
+      const url = URL.createObjectURL(finalBlob);
+      recordingUrlRef.current = url;
+      setCallRecording({ blob: finalBlob, url, ext });
+    } finally {
+      setPreparingRecording(false);
+    }
+  }
 
   async function stop() {
     const current = agent.current;
@@ -18,15 +119,28 @@ export default function VoiceCoach() {
     await current?.stop().catch(() => {});
   }
 
-  useEffect(() => () => { agent.current?.stop().catch(() => {}); }, []);
+  useEffect(() => {
+    return () => {
+      agent.current?.stop().catch(() => {});
+      if (recordingUrlRef.current) {
+        URL.revokeObjectURL(recordingUrlRef.current);
+      }
+    };
+  }, []);
 
   async function start() {
     setStatus("connecting");
     setError("");
     setLines([]);
+    clearCallRecording();
     try {
       const ids = await apiFetch("/api/coach/config");
       const baseOrigin = API_BASE_URL || window.location.origin;
+      const audioInterface = new RecordingBrowserAudioInterface(16000, {
+        onRecordingReady: (rawBlob) => {
+          finalizeRecording(rawBlob);
+        },
+      });
       agent.current = new ConversationAgent({
         apiKey: "",
         baseUrl: `${baseOrigin}/api/sarvam/`,
@@ -38,8 +152,12 @@ export default function VoiceCoach() {
           input_sample_rate: 16000,
           output_sample_rate: 16000,
         },
-        audioInterface: new BrowserAudioInterface(),
+        audioInterface,
         transcriptCallback: async (m) => setLines((old) => [...old.slice(-7), `${m.role}: ${m.content}`]),
+        endCallback: () => {
+          setStatus("idle");
+          agent.current = null;
+        },
       });
       await agent.current.start();
       if ((await agent.current.waitForConnect(10)) === false) throw new Error("Could not connect.");
@@ -66,8 +184,22 @@ export default function VoiceCoach() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {status === "live" && <span className="badge badge-green">Live call</span>}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {status === "live" && <span className="badge badge-green">Live call · Recording</span>}
+          {callRecording && status === "idle" && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                triggerBlobDownload(
+                  callRecording.blob,
+                  `mudichidu-call-record-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${callRecording.ext}`,
+                )
+              }
+            >
+              <Download size={13} /> Download call record (.{callRecording.ext})
+            </button>
+          )}
           <button
             type="button"
             className={`btn btn-sm ${status === "live" ? "btn-danger" : ""}`}
@@ -95,9 +227,50 @@ export default function VoiceCoach() {
         </p>
       )}
 
+      {preparingRecording && (
+        <p role="status" className="text-xs font-semibold text-[var(--muted)]">
+          Finalizing call recording...
+        </p>
+      )}
+
+      {callRecording && (
+        <div className="rounded-xl nested-box p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="pixel">CALL RECORDING</p>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() =>
+                triggerBlobDownload(
+                  callRecording.blob,
+                  `mudichidu-call-record-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${callRecording.ext}`,
+                )
+              }
+            >
+              <Download size={13} /> Download call record (.{callRecording.ext})
+            </button>
+          </div>
+          <audio controls src={callRecording.url} className="w-full" />
+        </div>
+      )}
+
       {lines.length > 0 && (
-        <div className="rounded-xl nested-box p-3.5 space-y-1.5">
-          <p className="pixel">LIVE TRANSCRIPT</p>
+        <div className="rounded-xl nested-box p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="pixel">LIVE TRANSCRIPT</p>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                triggerBlobDownload(
+                  new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }),
+                  `mudichidu-voice-coach-transcript-${new Date().toISOString().slice(0, 10)}.txt`,
+                )
+              }
+            >
+              <Download size={13} /> Download transcript
+            </button>
+          </div>
           <ul className="space-y-1 text-xs text-[var(--text)]">
             {lines.map((l, i) => (
               <li key={i}>{l}</li>

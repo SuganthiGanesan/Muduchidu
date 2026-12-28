@@ -37,7 +37,7 @@ An AI follow-through agent for procrastinators, built end to end on <a href="htt
 | 🧠 | **AI Coach & Blocker Diagnosis** | Quotes your exact words as evidence (`Sarvam 105B`), adds a calibrated probability score (`Sarvam Prism`), recalls past sessions, and builds an editable action plan |
 | 💬 | **Action-Executing Chat Assistant** | Ask about your workload or say *"Add task..."*, *"Complete..."*, *"Schedule 10:00–11:00"*, or *"Save memory"* — executes real database actions with overlap checks |
 | 🔁 | **Smart Recovery Loop** | Stuck on a task? Tap **I'm still stuck**. `Token Factory (gemma4)` compares earlier failed blockers and pivots to a genuinely different angle |
-| ⏱️ | **Five-Minute Restart Modal** | Launches a 5:00 circular countdown timer with smaller starter steps, **Bulbul v3** spoken audio guidance, and completion/stuck-again outcome tracking |
+| ⏱️ | **Five-Minute Restart Modal** | Launches a 5:00 circular countdown timer with smaller starter steps, **Bulbul v4 Flash** spoken audio guidance, and completion/stuck-again outcome tracking |
 | 🎯 | **My Goals & Milestones** | Set target dates and priorities, generate 4–6 sequential AI milestones (`Sarvam 105B`), track progress percentage, and turn any milestone into a task |
 | ⚡ | **Action Hub & Cowork Review** | Surfaces a single **Next Recommended Action** to eliminate decision paralysis, plus an autonomous **Weekly Review** by a **Sarvam Cowork** Managed Agent |
 | 📅 | **Smart Scheduler** | Daily & Weekly time-blocked planner with automatic `409` time-conflict prevention, next-free-slot helper, and AI priority ordering |
@@ -46,7 +46,7 @@ An AI follow-through agent for procrastinators, built end to end on <a href="htt
 | 📈 | **Progress & Insights** | 14-day completion trend, recovery success rate, and evidence-gated procrastination pattern detection (never invents patterns from insufficient data) |
 | 🔥 | **Deadline Rescue Mode** | Honest triage for urgent deadlines — explicitly flags impossible timelines (`feasible: false`), isolates critical steps, and tells you what to postpone |
 | ✉️ | **Email Assistant** | Generates editable follow-up email drafts for delayed tasks, translates with **Mayura**, and copies to clipboard — never sends emails automatically |
-| 🎙️ | **Voice, Docs, Dubbing & Live Call** | Voice input (**Saaras v4**), clean notes (**Dictate**), spoken guidance (**Bulbul v3**), resume/PDF parsing (**Document AI**), voice-cloned **Content Studio** dubbing, and live **Voice Agent** calls |
+| 🎙️ | **Voice, Docs, Dubbing & Live Call** | Voice input (**Saaras v4**), clean notes (**Dictate**), spoken guidance (**Bulbul v4 Flash**), resume/PDF parsing (**Document AI**), voice-cloned **Content Studio** dubbing, and live **Voice Agent** calls |
 
 `11 of 11 Sarvam products integrated` · `15 interactive screens & modals` · `12 languages (English + 11 Indian languages)` · `Voice in, voice out`
 
@@ -64,7 +64,7 @@ MUDICHIDU integrates the entire Sarvam AI suite through [backend/app/services/sa
 | **Token Factory** | `gemma4` (with `sarvam-105b` fallback) | Non-repetitive 5-minute restart micro-steps and alternative approaches when the user taps **I'm still stuck** | [`config.py`](backend/app/config.py), [`recovery.py`](backend/app/routes/recovery.py) |
 | **Sarvam Prism** | Decisions API (`sarvam-prism` on `/v2/systemone`) | Second-opinion blocker classifier returning calibrated category probabilities alongside `105B` | [`prism.py`](backend/app/services/prism.py) |
 | **Saaras v4** | `saaras:v4` (`mode="codemix"`) on `/speech-to-text` | Browser microphone transcription supporting code-mixed English, Tamil, Tanglish, and Indian languages | [`voice.py`](backend/app/routes/voice.py), [`Voice.jsx`](frontend/src/components/Voice.jsx) |
-| **Bulbul v3** | `bulbul:v3` on `/text-to-speech` | Reads clarifying questions and 5-minute restart micro-steps aloud across 8 selectable Indian voices (`shubh`, `ritu`, `priya`, `neha`, `rahul`, `pooja`, `simran`, `kavya`) | [`voice.py`](backend/app/routes/voice.py), [`FiveMinuteRestartModal.jsx`](frontend/src/components/FiveMinuteRestartModal.jsx) |
+| **Bulbul v4 Flash** | `bulbul:v4-flash` on `/text-to-speech` | Reads clarifying questions, daily focus, chat replies, and 5-minute restart micro-steps aloud across 15 curated persona voices (with backward-compatible mapping for saved v3 preferences) | [`voice.py`](backend/app/routes/voice.py), [`FiveMinuteRestartModal.jsx`](frontend/src/components/FiveMinuteRestartModal.jsx) |
 | **Sarvam Dictate** | `/v2/dictate` (`language_code="auto"`) | Converts spoken clarifying answers into clean, filler-free text | [`voice.py`](backend/app/routes/voice.py), [`Resolve.jsx`](frontend/src/components/Resolve.jsx) |
 | **Mayura** | `mayura:v1` on `/translate` | Translates AI Coach reports, action drafts, and Email Assistant drafts across 12 languages in 900-char boundary-safe chunks | [`voice.py`](backend/app/routes/voice.py), [`Result.jsx`](frontend/src/components/Result.jsx), [`EmailAssistant.jsx`](frontend/src/pages/EmailAssistant.jsx) |
 | **Document AI** | `/doc-ai/v1/job/digitise` (`output_format="md"`) | Digitises uploaded `.pdf`, `.png`, `.jpg` resumes or project docs into Markdown so drafts use real context instead of placeholders | [`document.py`](backend/app/routes/document.py), [`DocumentUpload.jsx`](frontend/src/components/DocumentUpload.jsx) |
@@ -115,7 +115,7 @@ MUDICHIDU solves **starting and following through**, not just listing:
 | **When you get stuck *again*** | Sits unchanged on your list for weeks | Often repeats the exact same encouragement | Offers no task-level recovery | **Smart Recovery Loop** (`I'm still stuck`): inspects `earlier attempts` + `Personal Memory`, detects `same_blocker`, and uses **Token Factory (`gemma4`)** to switch angles + launch a **5:00 Restart Timer** |
 | **Memory of your work style** | Stores only checkboxes; forgets *why* you stalled | Ephemeral chat thread unless re-prompted | Tracks binary daily checkmarks | **Personal Memory** (`history.recall`) matches stemmed + trigram similarity against past sessions, effective strategies, and failed approaches |
 | **Action & chat execution** | Separate forms for tasks vs calendar vs notes | Text-only answers; cannot inspect or edit your real DB/schedule | Calendar only; no AI coaching | **Chat Assistant** answers from live SQLite records and executes real actions (`create_task`, `complete_task`, `create_goal`, `schedule_block`, `set_reminder`, `save_memory`) with `409` conflict checks |
-| **Indian & code-mixed voice UX** | English-first text forms | No unified Indian voice dubbing/dictation/document pipeline | None | **12 languages**, code-mixed voice input (**Saaras v4**), clean note **Dictate**, spoken steps (**Bulbul v3**), **Mayura** translation, **Document AI** PDF grounding, **Content Studio** voice cloning, and **Voice Agents** |
+| **Indian & code-mixed voice UX** | English-first text forms | No unified Indian voice dubbing/dictation/document pipeline | None | **12 languages**, code-mixed voice input (**Saaras v4**), clean note **Dictate**, spoken steps (**Bulbul v4 Flash**), **Mayura** translation, **Document AI** PDF grounding, **Content Studio** voice cloning, and **Voice Agents** |
 | **Urgent deadline honesty** | Lets you pile 20 tasks into today | Often cheerfully says *"You can do it!"* | Shows busy blocks only | **Deadline Rescue** evaluates real `available_hours` vs work and explicitly sets `feasible: false` when impossible, telling you what to drop or cut |
 | **Accountability & proof** | Self-reported checkmarks | No pattern detection across stored history | Streak count without blocker context | **Progress & Insights** gates procrastination patterns until `>= 3` real signals exist and grounds every insight with exact task/session examples |
 
@@ -128,7 +128,7 @@ MUDICHIDU solves **starting and following through**, not just listing:
 | **3** | In **AI Coach**, click **Understand my blocker** (or record voice via **Saaras v4**) | `Personal Memory` recall + `Sarvam 105B` evidence check + `Sarvam Prism` calibration |
 | **4** | Answer the clarifying question (optionally dictate via **Dictate** or attach a PDF via **Document AI**), click **Prepare my fix**, then translate with **Mayura** or dub with **Content Studio** | `105B` + `Document AI` Markdown extraction + `Mayura` 900-char chunks + `Content Studio` voice cloning |
 | **5** | Click **Approve & Save Plan**, open **My Tasks**, and click **I'm still stuck** on any task | **Token Factory (`gemma4`)** non-repetitive restart generation |
-| **6** | Inside the **Five-Minute Restart Modal**, click **Hear step (Bulbul)**, start the 5:00 timer, and log whether you completed it or stalled again | `Bulbul v3` TTS + `recovery_attempts` outcome logging |
+| **6** | Inside the **Five-Minute Restart Modal**, click **Hear step (Bulbul)**, start the 5:00 timer, and log whether you completed it or stalled again | `Bulbul v4 Flash` TTS + `recovery_attempts` outcome logging |
 | **7** | Open **Action Hub** -> click **Review my week**; open **Chat Assistant** -> ask *"Schedule Focus block tomorrow 10:00 to 11:00"* | **Sarvam Cowork** Managed Agent + `Chat Assistant` conflict-checked SQLite execution |
 
 ## All screens explained
@@ -333,7 +333,7 @@ Every navigation item in MUDICHIDU maps to a live backend-backed view. Below is 
 - **Purpose**: Full user control over account identity, language, voice preferences, theme, memory recall, and data portability.
 - **What is on this screen**:
   - **Account & Profile Card**: Shows signed-in name, email, remembered language, isolated `u_*` workspace ID, and **Sign Out** (or **Sign In / Create Account** buttons when in Guest Mode). Saving display name or preferred language syncs both `user_settings` and your `users` profile (`PATCH /api/auth/profile`).
-  - **Language, Voice & Theme Controls**: Choose default coaching language (12 options), preferred **Bulbul v3** speaker (8 voices), and background shade (`Warm Ivory #F8F0E0`, `Soft Sand #F2E7D3`, `Linen Cream #FCF7EC`).
+  - **Language, Voice & Theme Controls**: Choose default coaching language (12 options), preferred **Bulbul v4 Flash** speaker persona (15 curated voices, preserving legacy v3 selections), and background shade (`Warm Ivory #F8F0E0`, `Soft Sand #F2E7D3`, `Linen Cream #FCF7EC`).
   - **Privacy & Workspace Portability**: Toggle Personal Memory recall, export your entire workspace cleanly as JSON (`GET /api/settings/export`), or selectively clear Blocker History, Memory notes, or reset the workspace.
 
 ## How MUDICHIDU uses all 11 Sarvam AI products
@@ -351,7 +351,7 @@ flowchart TB
     MEM[(Personal Memory<br/>Stemmed + Trigram Recall)] --> LLM
     LLM -->|Verified quotes + plan| RES[UI Cards & SQLite]
     U -->|Tap 'I am still stuck'| GEM[Token Factory<br/>Gemma 4]
-    GEM -->|5-min step| BUL[Bulbul v3<br/>Spoken Guidance]
+    GEM -->|5-min step| BUL[Bulbul v4 Flash<br/>Spoken Guidance]
     RES -->|Translate report/email| MAY[Mayura v1<br/>12 Languages]
     RES -->|Voice-clone dub| DUB[Content Studio<br/>Audio/Video Dub]
     U -->|Live spoken session| VA[Voice Agents<br/>Key-Safe Proxy]
@@ -378,7 +378,7 @@ flowchart TB
 - **Tanglish & code-mix native fluency (`saaras:v4`, `sarvam-105b`, `mayura:v1`)**: Procrastinators rarely write emotional blockers in textbook English. Accepting *"naalaikku pannalam nu daily postpone panren"* in voice or text captures the real friction instead of forcing translation first.
 - **Calibrated classification (`sarvam-prism`)**: Instead of relying solely on free-form LLM labels, Decisions API returns exact per-blocker probabilities (`complexity`, `resource`, `knowledge`, `execution`, `decision`, `unclear`), stored alongside sessions in Blocker History.
 - **Multi-model specialization (`Token Factory gemma4`)**: Pairing `sarvam-105b` (deep diagnosis & structured planning) with `gemma4` (fresh, non-repetitive 5-minute restarts) prevents the recovery loop from sounding like broken-record advice.
-- **True multimodal voice + docs (`Dictate`, `Bulbul v3`, `Document AI`, `Content Studio`, `Voice Agents`, `Cowork`)**: One unified Sarvam key powers spoken calls, filler-free dictation, PDF resume grounding, voice-cloned dubbing, and weekly agent reviews.
+- **True multimodal voice + docs (`Dictate`, `Bulbul v4 Flash`, `Document AI`, `Content Studio`, `Voice Agents`, `Cowork`)**: One unified Sarvam key powers spoken calls, filler-free dictation, PDF resume grounding, voice-cloned dubbing, and weekly agent reviews.
 
 ### Engineering lessons learned building on Sarvam
 

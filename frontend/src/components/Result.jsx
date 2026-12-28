@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Brain, CheckCircle2, CircleHelp, ClipboardList, Compass,
   Lightbulb, Play, Plus, Save, Sparkles, Target, Trash2,
@@ -10,11 +10,16 @@ import Resolve from "./Resolve";
 
 export default function Result({ data, goal, language, speaker, onStartRestart, onNavigate }) {
   const [viewData, setViewData] = useState(data);
+  const [speechLanguage, setSpeechLanguage] = useState(language);
   const [steps, setSteps] = useState(() => data.required_actions || []);
   const [newStep, setNewStep] = useState("");
   const [saveMsg, setSaveMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [translating, setTranslating] = useState(false);
+
+  useEffect(() => {
+    setSpeechLanguage(language);
+  }, [language]);
 
   async function translateAnalysis(targetLang) {
     setTranslating(true);
@@ -46,6 +51,7 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
         });
         if (parts.length > 6) setSteps(parts.slice(6).filter(Boolean));
       }
+      setSpeechLanguage(targetLang);
       setSaveMsg(`Translated analysis into ${targetLang} via Mayura.`);
     } catch (e) {
       setSaveMsg(e.message);
@@ -190,7 +196,7 @@ export default function Result({ data, goal, language, speaker, onStartRestart, 
           <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3.5">
             <p className="pixel !text-orange-800">CLARIFYING QUESTION</p>
             <p className="mt-1.5 text-sm font-semibold text-[var(--text)]">{viewData.friction.question}</p>
-            <Speak text={viewData.friction.question} language={language} speaker={speaker} />
+            <Speak text={viewData.friction.question} language={speechLanguage} speaker={speaker} />
           </div>
         </div>
 

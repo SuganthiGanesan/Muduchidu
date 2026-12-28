@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { Download, LogIn, LogOut, Save, ShieldCheck, Trash2, UserCheck } from "lucide-react";
 import {
-  clearVisitorData, exportVisitorData, getLegacyVisitorId, getVisitorId, LANGUAGES,
-  setAuthSession, getAuthToken, updateProfile, updateSettings,
+  BULBUL_SPEAKERS, clearVisitorData, exportVisitorData, getLegacyVisitorId, getVisitorId, LANGUAGES,
+  normalizeSpeaker, setAuthSession, getAuthToken, updateProfile, updateSettings,
 } from "../api";
-
-const SPEAKERS = ["shubh", "ritu", "priya", "neha", "rahul", "pooja", "simran", "kavya"];
 
 export default function Settings({
   settings,
@@ -23,7 +21,7 @@ export default function Settings({
     display_name: settings?.display_name || authUser?.name || "Explorer",
     preferred_language: settings?.preferred_language || authUser?.preferred_language || "English",
     voice_auto_speak: Boolean(settings?.voice_auto_speak),
-    voice_speaker: settings?.voice_speaker || "shubh",
+    voice_speaker: normalizeSpeaker(settings?.voice_speaker),
     browser_notifications: settings?.browser_notifications ?? true,
     memory_enabled: settings?.memory_enabled ?? true,
     theme_variant: initialTheme,
@@ -38,7 +36,7 @@ export default function Settings({
       display_name: settings.display_name || authUser?.name || "Explorer",
       preferred_language: settings.preferred_language || authUser?.preferred_language || "English",
       voice_auto_speak: Boolean(settings.voice_auto_speak),
-      voice_speaker: settings.voice_speaker || "shubh",
+      voice_speaker: normalizeSpeaker(settings.voice_speaker),
       browser_notifications: settings.browser_notifications ?? true,
       memory_enabled: settings.memory_enabled ?? true,
       theme_variant: ["warm-ivory", "soft-sand", "linen-cream"].includes(settings.theme_variant)
@@ -183,15 +181,15 @@ export default function Settings({
             </select>
           </div>
           <div>
-            <label className="field-label" htmlFor="set-speaker">Bulbul TTS Voice</label>
+            <label className="field-label" htmlFor="set-speaker">Bulbul v4 Flash Voice</label>
             <select
               id="set-speaker"
-              className="field capitalize"
+              className="field"
               value={form.voice_speaker}
               onChange={(e) => setForm({ ...form, voice_speaker: e.target.value })}
             >
-              {SPEAKERS.map((s) => (
-                <option key={s} value={s}>{s}</option>
+              {BULBUL_SPEAKERS.map((s) => (
+                <option key={s.id} value={s.id}>{s.label}</option>
               ))}
             </select>
           </div>

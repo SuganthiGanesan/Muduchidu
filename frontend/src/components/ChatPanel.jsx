@@ -188,7 +188,7 @@ export default function ChatPanel({ settings, onNavigate, onDataChanged, compact
                       <Speak
                         text={m.content}
                         language={language}
-                        speaker={settings?.voice_speaker || "shubh"}
+                        speaker={settings?.voice_speaker || "shubh_en_recovery"}
                         label="Hear reply (Bulbul)"
                       />
                       <SarvamTrace trace={m.trace} />

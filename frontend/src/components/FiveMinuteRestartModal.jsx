@@ -3,7 +3,7 @@ import { CheckCircle2, Pause, Play, RotateCcw, Sparkles, Timer, X } from "lucide
 import { getRecoveryAttempts, recordRecoveryOutcome, updateTask } from "../api";
 import { Speak } from "./Voice";
 
-export default function FiveMinuteRestartModal({ session, onClose, onCompleted, onStillStuck }) {
+export default function FiveMinuteRestartModal({ session, settings, onClose, onCompleted, onStillStuck }) {
   const [secondsLeft, setSecondsLeft] = useState(300);
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,7 +140,12 @@ export default function FiveMinuteRestartModal({ session, onClose, onCompleted, 
                 <RotateCcw size={13} /> Reset
               </button>
             </div>
-            <Speak text={session.title} label="Hear step (Bulbul)" />
+            <Speak
+              text={session.title}
+              language={settings?.preferred_language || "English"}
+              speaker={settings?.voice_speaker || "shubh_en_recovery"}
+              label="Hear step (Bulbul)"
+            />
           </div>
         </div>
 
