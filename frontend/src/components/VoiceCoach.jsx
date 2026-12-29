@@ -42,6 +42,13 @@ class RecordingBrowserAudioInterface extends BrowserAudioInterface {
     }
   }
 
+  async waitForPlaybackDrain(maxMs = 1500) {
+    const start = Date.now();
+    while (this.activeSources?.size > 0 && Date.now() - start < maxMs) {
+      await new Promise((r) => setTimeout(r, 80));
+    }
+  }
+
   async stop() {
     let rawBlob = null;
     if (this._recorder && this._recorder.state !== "inactive") {
@@ -77,6 +84,8 @@ class RecordingBrowserAudioInterface extends BrowserAudioInterface {
 
 export default function VoiceCoach() {
   const agent = useRef(null);
+  const audioIfaceRef = useRef(null);
+  const finishingRef = useRef(false);
   const [status, setStatus] = useState("idle");
   const [lines, setLines] = useState([]);
   const [callRecording, setCallRecording] = useState(null);
@@ -112,11 +121,23 @@ export default function VoiceCoach() {
     }
   }
 
-  async function stop() {
+  async function stop(drainPlayback = false) {
+    if (finishingRef.current) return;
     const current = agent.current;
+    const iface = audioIfaceRef.current;
     agent.current = null;
+    audioIfaceRef.current = null;
     setStatus("idle");
-    await current?.stop().catch(() => {});
+    if (!current && !iface) return;
+    finishingRef.current = true;
+    try {
+      if (drainPlayback && iface?.waitForPlaybackDrain) {
+        await iface.waitForPlaybackDrain(1500);
+      }
+      await current?.stop().catch(() => {});
+    } finally {
+      finishingRef.current = false;
+    }
   }
 
   useEffect(() => {
@@ -133,6 +154,7 @@ export default function VoiceCoach() {
     setError("");
     setLines([]);
     clearCallRecording();
+    finishingRef.current = false;
     try {
       const ids = await apiFetch("/api/coach/config");
       const baseOrigin = API_BASE_URL || window.location.origin;
@@ -141,7 +163,8 @@ export default function VoiceCoach() {
           finalizeRecording(rawBlob);
         },
       });
-      agent.current = new ConversationAgent({
+      audioIfaceRef.current = audioInterface;
+      const created = new ConversationAgent({
         apiKey: "",
         baseUrl: `${baseOrigin}/api/sarvam/`,
         config: {
@@ -153,17 +176,18 @@ export default function VoiceCoach() {
           output_sample_rate: 16000,
         },
         audioInterface,
-        transcriptCallback: async (m) => setLines((old) => [...old.slice(-7), `${m.role}: ${m.content}`]),
+        transcriptCallback: async (m) => setLines((old) => [...old.slice(-49), `${m.role}: ${m.content}`]),
         endCallback: () => {
-          setStatus("idle");
-          agent.current = null;
+          stop(true);
         },
       });
-      await agent.current.start();
-      if ((await agent.current.waitForConnect(10)) === false) throw new Error("Could not connect.");
+      agent.current = created;
+      await created.start();
+      if ((await created.waitForConnect(10)) === false) throw new Error("Could not connect.");
       setStatus("live");
+      created.waitForDisconnect().then(() => stop(true)).catch(() => {});
     } catch (e) {
-      await stop();
+      await stop(false);
       setError(e.message || "Could not start the voice coach.");
     }
   }
@@ -204,7 +228,7 @@ export default function VoiceCoach() {
             type="button"
             className={`btn btn-sm ${status === "live" ? "btn-danger" : ""}`}
             disabled={status === "connecting"}
-            onClick={status === "live" ? stop : start}
+            onClick={status === "live" ? () => stop(false) : start}
           >
             {status === "live" ? (
               <>
@@ -271,7 +295,7 @@ export default function VoiceCoach() {
               <Download size={13} /> Download transcript
             </button>
           </div>
-          <ul className="space-y-1 text-xs text-[var(--text)]">
+          <ul className="space-y-1 text-xs text-[var(--text)] max-h-56 overflow-y-auto">
             {lines.map((l, i) => (
               <li key={i}>{l}</li>
             ))}
