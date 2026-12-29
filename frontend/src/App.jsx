@@ -7,7 +7,7 @@ import {
 import {
   clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
   getStoredUser, getTasks, isGuestMode, LANGUAGES, logoutUser, setAuthSession,
-  setGuestMode, updateProfile, updateSettings,
+  setGuestMode, updateProfile, updateSettings, wakeBackend,
 } from "./api";
 import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
@@ -87,6 +87,7 @@ export default function App() {
   const notifiedRef = useRef(new Set());
 
   useEffect(() => {
+    wakeBackend();
     getCapabilities().then(setCapabilities).catch(() => {});
     if (getAuthToken()) {
       getMe()

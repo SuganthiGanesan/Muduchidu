@@ -136,7 +136,7 @@ def resolve_authenticated_user(request: Request, required: bool = False) -> dict
     token_hash = hash_session_token(token)
     rows, _ = run(
         """select u.id, u.email, u.name, u.visitor_id, u.preferred_language,
-                  u.created_at, u.last_login_at, s.expires_at
+                  u.email_verified, u.created_at, u.last_login_at, s.expires_at
            from auth_sessions s
            join users u on u.id = s.user_id
            where s.token_hash = ?""",
@@ -280,6 +280,9 @@ class SlidingWindowLimiter:
 
     def check_guest_bootstrap(self, ip: str) -> tuple[bool, int]:
         return self._consume(f"guest_boot:{ip}", self.guest_limit)
+
+    def check_email_otp_action(self, scope_key: str) -> tuple[bool, int]:
+        return self._consume(f"email_otp:{scope_key}", 10)
 
     def check(self, key: str, path: str) -> tuple[bool, int]:
         is_ai = self._is_ai_path(path)

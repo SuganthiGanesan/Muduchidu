@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Download, LogIn, LogOut, Save, ShieldCheck, Trash2, UserCheck } from "lucide-react";
+import { CheckCircle2, Download, LogIn, LogOut, MailCheck, Save, ShieldCheck, Trash2, UserCheck } from "lucide-react";
 import {
   BULBUL_SPEAKERS, clearVisitorData, exportVisitorData, getLegacyVisitorId, getVisitorId, LANGUAGES,
-  normalizeSpeaker, setAuthSession, getAuthToken, updateProfile, updateSettings,
+  normalizeSpeaker, sendVerificationCode, setAuthSession, getAuthToken, updateProfile, updateSettings, verifyEmailCode,
 } from "../api";
 
 export default function Settings({
@@ -29,6 +29,44 @@ export default function Settings({
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState("");
+  const [verifyErr, setVerifyErr] = useState("");
+
+  async function handleSendVerification() {
+    setVerifyBusy(true);
+    setVerifyErr("");
+    setVerifyMsg("");
+    try {
+      const res = await sendVerificationCode();
+      setVerifyMsg(res.message || "Verification code sent.");
+      if (!res.already_verified) setVerifyOpen(true);
+    } catch (e) {
+      setVerifyErr(e.message);
+    }
+    setVerifyBusy(false);
+  }
+
+  async function handleConfirmVerification(e) {
+    e.preventDefault();
+    setVerifyBusy(true);
+    setVerifyErr("");
+    try {
+      const res = await verifyEmailCode(verifyCode);
+      if (res?.user) {
+        setAuthSession(getAuthToken(), res.user);
+        if (onUserUpdated) onUserUpdated(res.user);
+        setVerifyMsg("Email verified!");
+        setVerifyOpen(false);
+        setVerifyCode("");
+      }
+    } catch (e2) {
+      setVerifyErr(e2.message);
+    }
+    setVerifyBusy(false);
+  }
 
   useEffect(() => {
     if (!settings) return;
@@ -134,19 +172,67 @@ export default function Settings({
           )}
         </div>
         {authUser ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
-            <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Name</p>
-              <p className="font-bold text-[var(--text)] mt-0.5 truncate">{authUser.name}</p>
+          <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Name</p>
+                <p className="font-bold text-[var(--text)] mt-0.5 truncate">{authUser.name}</p>
+              </div>
+              <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Email</p>
+                  {authUser.email_verified ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                      <CheckCircle2 size={11} /> Verified
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-amber-700">Unverified</span>
+                  )}
+                </div>
+                <p className="font-bold text-[var(--text)] mt-0.5 truncate">{authUser.email}</p>
+              </div>
+              <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Remembered Language</p>
+                <p className="font-bold text-[var(--text)] mt-0.5">{authUser.preferred_language || "English"}</p>
+              </div>
             </div>
-            <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Email</p>
-              <p className="font-bold text-[var(--text)] mt-0.5 truncate">{authUser.email}</p>
-            </div>
-            <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Remembered Language</p>
-              <p className="font-bold text-[var(--text)] mt-0.5">{authUser.preferred_language || "English"}</p>
-            </div>
+
+            {!authUser.email_verified && (
+              <div className="rounded-xl bg-[var(--nested-bg)] border border-[var(--line)] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[var(--text-soft)]">
+                    Verify your email address with a 6-digit code to enable inbox-backed recovery.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={verifyBusy}
+                    onClick={handleSendVerification}
+                  >
+                    <MailCheck size={13} /> {verifyBusy ? "Sending..." : "Send verification code"}
+                  </button>
+                </div>
+                {verifyOpen && (
+                  <form onSubmit={handleConfirmVerification} className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      maxLength={6}
+                      placeholder="6-digit code"
+                      className="field !w-40 text-xs font-bold tracking-widest"
+                      value={verifyCode}
+                      onChange={(e) => setVerifyCode(e.target.value)}
+                    />
+                    <button type="submit" className="btn btn-sm" disabled={verifyBusy}>
+                      Verify Email
+                    </button>
+                  </form>
+                )}
+                {verifyMsg && <p role="status" className="text-xs font-medium text-emerald-700">{verifyMsg}</p>}
+                {verifyErr && <p role="alert" className="error-text">{verifyErr}</p>}
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-xs text-[var(--muted)]">

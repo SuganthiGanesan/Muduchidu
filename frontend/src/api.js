@@ -7,6 +7,14 @@ const GUEST_MODE_KEY = "mudichidu_guest_mode";
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 let guestBootstrapPromise = null;
+let wakePromise = null;
+
+const REMOTE_RETRY_DELAYS_MS = [2500, 4000, 5000, 7000, 9000];
+const LOCAL_RETRY_DELAYS_MS = [1500];
+
+function isTransientGatewayStatus(status) {
+  return status === 502 || status === 503 || status === 504;
+}
 
 function isLocalHost() {
   return (
@@ -85,13 +93,16 @@ export function getVisitorId() {
 }
 
 async function fetchWithWakeRetry(url, fetchOptions, method = "GET") {
+  const delays = API_BASE_URL ? REMOTE_RETRY_DELAYS_MS : LOCAL_RETRY_DELAYS_MS;
+  const maxAttempts = delays.length + 1;
   let res;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       res = await fetch(url, fetchOptions);
     } catch {
-      if (attempt === 0 && method === "GET") {
-        await new Promise((r) => setTimeout(r, 2000));
+      const canRetry = attempt < delays.length && (Boolean(API_BASE_URL) || method === "GET");
+      if (canRetry) {
+        await new Promise((r) => setTimeout(r, delays[attempt]));
         continue;
       }
       throw new Error(
@@ -100,13 +111,32 @@ async function fetchWithWakeRetry(url, fetchOptions, method = "GET") {
           : "Cannot reach backend API. Check that the backend server is running."
       );
     }
-    if ([502, 503, 504].includes(res.status) && method === "GET" && attempt === 0) {
-      await new Promise((r) => setTimeout(r, 2500));
+    const canRetryStatus =
+      isTransientGatewayStatus(res.status) &&
+      attempt < delays.length &&
+      (Boolean(API_BASE_URL) || method === "GET");
+    if (canRetryStatus) {
+      await new Promise((r) => setTimeout(r, delays[attempt]));
       continue;
     }
     break;
   }
   return res;
+}
+
+export function wakeBackend() {
+  if (!wakePromise) {
+    wakePromise = fetchWithWakeRetry(
+      `${API_BASE_URL}/api/health`,
+      { method: "GET", credentials: "same-origin" },
+      "GET",
+    )
+      .catch(() => null)
+      .finally(() => {
+        wakePromise = null;
+      });
+  }
+  return wakePromise;
 }
 
 export async function ensureGuestSession() {
@@ -359,3 +389,8 @@ export const loginUser = (body) =>
 export const getMe = () => apiFetch("/api/auth/me");
 export const logoutUser = () => apiFetch("/api/auth/logout", { method: "POST" }).catch(() => ({ ok: true }));
 export const updateProfile = (body) => jsonReq("/api/auth/profile", "PATCH", body);
+export const getEmailAuthStatus = () => apiFetch("/api/auth/email-status");
+export const sendVerificationCode = () => jsonReq("/api/auth/send-verification", "POST", {});
+export const verifyEmailCode = (code) => jsonReq("/api/auth/verify-email", "POST", { code });
+export const forgotPassword = (email) => jsonReq("/api/auth/forgot-password", "POST", { email });
+export const resetPassword = (body) => jsonReq("/api/auth/reset-password", "POST", body);

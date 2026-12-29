@@ -187,11 +187,23 @@ def ensure_schema(con: sqlite3.Connection) -> None:
         created_at text not null default '',
         last_login_at text not null default ''
     )""")
+    _ensure_column(con, "users", "email_verified", "integer not null default 0")
 
     con.execute("""create table if not exists auth_sessions (
         token_hash text primary key,
         user_id integer not null,
         expires_at text not null,
+        created_at text not null default ''
+    )""")
+
+    con.execute("""create table if not exists email_tokens (
+        id integer primary key,
+        email text not null,
+        purpose text not null,
+        code_hash text not null,
+        attempts integer not null default 0,
+        expires_at text not null,
+        used_at text not null default '',
         created_at text not null default ''
     )""")
 
