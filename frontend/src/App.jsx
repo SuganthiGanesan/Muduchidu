@@ -7,7 +7,7 @@ import {
 import {
   clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
   getStoredUser, getTasks, isGuestMode, LANGUAGES, logoutUser, setAuthSession,
-  setGuestMode, TUTORIAL_VIDEO_URL, updateProfile, updateSettings, wakeBackend,
+  setGuestMode, subscribeBackendWaking, TUTORIAL_VIDEO_URL, updateProfile, updateSettings, wakeBackend,
 } from "./api";
 import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
@@ -82,9 +82,24 @@ export default function App() {
   const [stackOpen, setStackOpen] = useState(false);
   const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
+  const [backendWaking, setBackendWaking] = useState(false);
   const [sampleGoal, setSampleGoal] = useState(null);
   const [restartSession, setRestartSession] = useState(null);
   const notifiedRef = useRef(new Set());
+  const wasWakingRef = useRef(false);
+
+  useEffect(() => {
+    return subscribeBackendWaking((waking) => {
+      setBackendWaking(waking);
+      if (waking) {
+        wasWakingRef.current = true;
+      } else if (wasWakingRef.current) {
+        wasWakingRef.current = false;
+        getCapabilities().then(setCapabilities).catch(() => {});
+        setWorkspaceEpoch((n) => n + 1);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     wakeBackend();
@@ -99,9 +114,11 @@ export default function App() {
           }
         })
         .catch(() => {
-          clearAuthSession();
-          setAuthUser(null);
-          if (!isGuestMode()) setShowAuthScreen(true);
+          // Only clear UI session if apiFetch already invalidated the token (401 Unauthorized).
+          if (!getAuthToken()) {
+            setAuthUser(null);
+            if (!isGuestMode()) setShowAuthScreen(true);
+          }
         });
     }
   }, []);
@@ -541,6 +558,15 @@ export default function App() {
             )}
           </div>
         </header>
+
+        {backendWaking && (
+          <div
+            role="status"
+            className="mx-4 sm:mx-6 mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-900"
+          >
+            Waking up backend server on Render — free-tier cold starts take ~20–45 seconds...
+          </div>
+        )}
 
         <main className="page-area" key={workspaceEpoch}>{renderPage()}</main>
 

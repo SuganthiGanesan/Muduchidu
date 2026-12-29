@@ -9,9 +9,27 @@ export const TUTORIAL_VIDEO_URL = "https://youtu.be/re83K5UEcJk";
 
 let guestBootstrapPromise = null;
 let wakePromise = null;
+const wakingListeners = new Set();
+let isBackendWaking = false;
 
-const REMOTE_RETRY_DELAYS_MS = [2500, 4000, 5000, 7000, 9000];
+const REMOTE_RETRY_DELAYS_MS = [2500, 4000, 5000, 7000, 9000, 10000, 12000];
 const LOCAL_RETRY_DELAYS_MS = [1500];
+
+function setBackendWaking(next) {
+  if (isBackendWaking === next) return;
+  isBackendWaking = next;
+  wakingListeners.forEach((fn) => {
+    try {
+      fn(next);
+    } catch {}
+  });
+}
+
+export function subscribeBackendWaking(listener) {
+  wakingListeners.add(listener);
+  listener(isBackendWaking);
+  return () => wakingListeners.delete(listener);
+}
 
 function isTransientGatewayStatus(status) {
   return status === 502 || status === 503 || status === 504;
@@ -97,18 +115,22 @@ async function fetchWithWakeRetry(url, fetchOptions, method = "GET") {
   const delays = API_BASE_URL ? REMOTE_RETRY_DELAYS_MS : LOCAL_RETRY_DELAYS_MS;
   const maxAttempts = delays.length + 1;
   let res;
+  let hadRetry = false;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       res = await fetch(url, fetchOptions);
     } catch {
       const canRetry = attempt < delays.length && (Boolean(API_BASE_URL) || method === "GET");
       if (canRetry) {
+        hadRetry = true;
+        if (API_BASE_URL) setBackendWaking(true);
         await new Promise((r) => setTimeout(r, delays[attempt]));
         continue;
       }
+      if (hadRetry) setBackendWaking(false);
       throw new Error(
         API_BASE_URL
-          ? `Cannot reach backend at ${API_BASE_URL}. If hosted on Render Free Tier, wait ~30s for wake-up and confirm ALLOWED_ORIGINS includes ${window.location.origin}.`
+          ? `Cannot reach backend at ${API_BASE_URL}. If hosted on Render Free Tier, wait ~30–45s for wake-up and confirm ALLOWED_ORIGINS includes ${window.location.origin}.`
           : "Cannot reach backend API. Check that the backend server is running."
       );
     }
@@ -117,10 +139,17 @@ async function fetchWithWakeRetry(url, fetchOptions, method = "GET") {
       attempt < delays.length &&
       (Boolean(API_BASE_URL) || method === "GET");
     if (canRetryStatus) {
+      hadRetry = true;
+      if (API_BASE_URL) setBackendWaking(true);
       await new Promise((r) => setTimeout(r, delays[attempt]));
       continue;
     }
     break;
+  }
+  if (res && !isTransientGatewayStatus(res.status)) {
+    setBackendWaking(false);
+  } else if (hadRetry) {
+    setBackendWaking(false);
   }
   return res;
 }
@@ -229,6 +258,11 @@ export async function apiFetch(path, options = {}) {
     if (res.status === 404 && !API_BASE_URL && !isLocalHost() && path.startsWith("/api/")) {
       throw new Error(
         "Vercel frontend is not connected to your Render backend. Set VITE_API_BASE_URL in Vercel Environment Variables to your Render URL and redeploy."
+      );
+    }
+    if (isTransientGatewayStatus(res.status) && API_BASE_URL) {
+      throw new Error(
+        `Backend server at ${API_BASE_URL} is waking up or temporarily unavailable (${res.status}). Please wait a moment and try again.`
       );
     }
     const detail = typeof data?.detail === "string" ? data.detail : null;
