@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Phone, PhoneOff, Radio, Volume2 } from "lucide-react";
+import { Download, Mic, Phone, PhoneOff, Radio, Send, Volume2 } from "lucide-react";
 import { BrowserAudioInterface, ConversationAgent, InteractionType } from "sarvam-conv-ai-sdk/browser";
-import { apiFetch, BULBUL_SPEAKERS, normalizeSpeaker, updateSettings } from "../api";
+import {
+  apiFetch, BULBUL_SPEAKERS, normalizeSpeaker, sendChatMessage, speakText,
+  transcribeAudio, updateSettings,
+} from "../api";
 import { Speak, toWav, triggerBlobDownload } from "./Voice";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
@@ -102,7 +105,9 @@ export default function VoiceCoach({
   const agent = useRef(null);
   const audioIfaceRef = useRef(null);
   const finishingRef = useRef(false);
+  const [callMode, setCallMode] = useState("bulbul");
   const [status, setStatus] = useState("idle");
+  const [bulbulPhase, setBulbulPhase] = useState("idle");
   const [lines, setLines] = useState([]);
   const [callRecording, setCallRecording] = useState(null);
   const [preparingRecording, setPreparingRecording] = useState(false);
@@ -114,8 +119,27 @@ export default function VoiceCoach({
   const activeLanguage = settings?.preferred_language || "English";
   const activeSpeakerLabel =
     BULBUL_SPEAKERS.find((s) => s.id === activeSpeaker)?.label || activeSpeaker;
+  const activeSpeakerName = activeSpeakerLabel.split("·")[0].trim();
+
+  const activeSpeakerRef = useRef(activeSpeaker);
+  const activeLanguageRef = useRef(activeLanguage);
+  activeSpeakerRef.current = activeSpeaker;
+  activeLanguageRef.current = activeLanguage;
+
+  // Refs for multi-voice Bulbul v4 Flash + Saaras v4 live call engine
+  const bulbulActiveRef = useRef(false);
+  const bulbulCtxRef = useRef(null);
+  const bulbulStreamRef = useRef(null);
+  const bulbulCallRecRef = useRef(null);
+  const bulbulCallChunksRef = useRef([]);
+  const bulbulTurnRecRef = useRef(null);
+  const bulbulTurnTimerRef = useRef(null);
+  const bulbulSourceRef = useRef(null);
+  const bulbulDestRef = useRef(null);
+  const bulbulMicNodeRef = useRef(null);
 
   async function handleSelectVoice(nextId) {
+    setCallMode("bulbul");
     if (onVoiceChange) {
       await onVoiceChange(nextId);
       return;
@@ -163,7 +187,188 @@ export default function VoiceCoach({
     }
   }
 
+  async function playBulbulInCall(text) {
+    if (!bulbulActiveRef.current) return;
+    const ctx = bulbulCtxRef.current;
+    const dest = bulbulDestRef.current;
+    if (!ctx) return;
+    setBulbulPhase("speaking");
+    const blob = await speakText(text, activeLanguageRef.current, activeSpeakerRef.current);
+    if (!bulbulActiveRef.current) return;
+    const audioBuf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    if (!bulbulActiveRef.current) return;
+    if (ctx.state === "suspended") await ctx.resume();
+    await new Promise((resolve) => {
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(ctx.destination);
+      if (dest) src.connect(dest);
+      bulbulSourceRef.current = src;
+      src.onended = () => {
+        if (bulbulSourceRef.current === src) bulbulSourceRef.current = null;
+        resolve();
+      };
+      src.start();
+    });
+  }
+
+  function startBulbulTurn() {
+    if (!bulbulActiveRef.current || !bulbulStreamRef.current) return;
+    clearTimeout(bulbulTurnTimerRef.current);
+    const stream = bulbulStreamRef.current;
+    const rec = new MediaRecorder(stream);
+    const chunks = [];
+    rec.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    rec.onstop = async () => {
+      clearTimeout(bulbulTurnTimerRef.current);
+      if (bulbulTurnRecRef.current === rec) bulbulTurnRecRef.current = null;
+      if (!bulbulActiveRef.current || !chunks.length) return;
+      setBulbulPhase("thinking");
+      try {
+        const wav = await toWav(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+        const fd = new FormData();
+        fd.append("file", wav, "speech.wav");
+        const stt = await transcribeAudio(fd, "/api/voice/transcribe");
+        const userText = (stt?.text || "").trim();
+        if (!bulbulActiveRef.current) return;
+        if (!userText) {
+          setError("Didn't catch any speech — speak closer to the mic and try again.");
+          startBulbulTurn();
+          return;
+        }
+        setError("");
+        setLines((old) => [...old.slice(-49), `user: ${userText}`]);
+        const replyData = await sendChatMessage(userText, activeLanguageRef.current);
+        if (!bulbulActiveRef.current) return;
+        const botReply = (replyData?.reply || "Let's pick one tiny 5-minute action to start.").trim();
+        setLines((old) => [...old.slice(-49), `bot: ${botReply}`]);
+        await playBulbulInCall(botReply);
+        if (bulbulActiveRef.current) startBulbulTurn();
+      } catch (e) {
+        if (bulbulActiveRef.current) {
+          setError(e.message || "Voice turn failed. Listening again...");
+          startBulbulTurn();
+        }
+      }
+    };
+    bulbulTurnRecRef.current = rec;
+    rec.start();
+    setBulbulPhase("listening");
+    bulbulTurnTimerRef.current = setTimeout(() => {
+      if (rec.state === "recording") rec.stop();
+    }, 25000);
+  }
+
+  function finishBulbulTurn() {
+    const rec = bulbulTurnRecRef.current;
+    if (rec && rec.state === "recording") {
+      rec.stop();
+    }
+  }
+
+  async function stopBulbulCall() {
+    bulbulActiveRef.current = false;
+    setBulbulPhase("idle");
+    setStatus("idle");
+    clearTimeout(bulbulTurnTimerRef.current);
+    try {
+      bulbulSourceRef.current?.stop();
+    } catch {}
+    bulbulSourceRef.current = null;
+    try {
+      if (bulbulTurnRecRef.current && bulbulTurnRecRef.current.state === "recording") {
+        bulbulTurnRecRef.current.stop();
+      }
+    } catch {}
+    bulbulTurnRecRef.current = null;
+
+    let rawCallBlob = null;
+    const callRec = bulbulCallRecRef.current;
+    if (callRec && callRec.state !== "inactive") {
+      rawCallBlob = await new Promise((resolve) => {
+        const chunks = bulbulCallChunksRef.current;
+        callRec.onstop = () => {
+          resolve(chunks.length ? new Blob(chunks, { type: callRec.mimeType || "audio/webm" }) : null);
+        };
+        try {
+          callRec.stop();
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+    bulbulCallRecRef.current = null;
+    bulbulCallChunksRef.current = [];
+    try {
+      bulbulMicNodeRef.current?.disconnect();
+    } catch {}
+    try {
+      bulbulDestRef.current?.disconnect();
+    } catch {}
+    bulbulMicNodeRef.current = null;
+    bulbulDestRef.current = null;
+    bulbulStreamRef.current?.getTracks().forEach((t) => t.stop());
+    bulbulStreamRef.current = null;
+    if (bulbulCtxRef.current) {
+      await bulbulCtxRef.current.close().catch(() => {});
+      bulbulCtxRef.current = null;
+    }
+    if (rawCallBlob) {
+      await finalizeRecording(rawCallBlob);
+    }
+  }
+
+  async function startBulbulCall() {
+    setStatus("connecting");
+    setError("");
+    setLines([]);
+    clearCallRecording();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext();
+      if (ctx.state === "suspended") await ctx.resume();
+      const dest = ctx.createMediaStreamDestination();
+      const micNode = ctx.createMediaStreamSource(stream);
+      micNode.connect(dest);
+
+      const chunks = [];
+      const preferredMime = MediaRecorder.isTypeSupported?.("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "";
+      const callRec = preferredMime
+        ? new MediaRecorder(dest.stream, { mimeType: preferredMime })
+        : new MediaRecorder(dest.stream);
+      callRec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      callRec.start(250);
+
+      bulbulStreamRef.current = stream;
+      bulbulCtxRef.current = ctx;
+      bulbulDestRef.current = dest;
+      bulbulMicNodeRef.current = micNode;
+      bulbulCallRecRef.current = callRec;
+      bulbulCallChunksRef.current = chunks;
+      bulbulActiveRef.current = true;
+      setStatus("live");
+
+      const greeting = `Hi! I'm speaking in ${activeSpeakerName}'s voice. What task or goal are you putting off right now?`;
+      setLines([`bot: ${greeting}`]);
+      await playBulbulInCall(greeting);
+      if (bulbulActiveRef.current) startBulbulTurn();
+    } catch (e) {
+      await stopBulbulCall();
+      setError(e.message || "Microphone permission or audio error while starting voice call.");
+    }
+  }
+
   async function stop(drainPlayback = false) {
+    if (bulbulActiveRef.current || bulbulStreamRef.current || bulbulCallRecRef.current) {
+      await stopBulbulCall();
+      return;
+    }
     if (finishingRef.current) return;
     const current = agent.current;
     const iface = audioIfaceRef.current;
@@ -184,6 +389,10 @@ export default function VoiceCoach({
 
   useEffect(() => {
     return () => {
+      bulbulActiveRef.current = false;
+      clearTimeout(bulbulTurnTimerRef.current);
+      bulbulStreamRef.current?.getTracks().forEach((t) => t.stop());
+      bulbulCtxRef.current?.close().catch(() => {});
       agent.current?.stop().catch(() => {});
       if (recordingUrlRef.current) {
         URL.revokeObjectURL(recordingUrlRef.current);
@@ -192,6 +401,10 @@ export default function VoiceCoach({
   }, []);
 
   async function start() {
+    if (callMode === "bulbul") {
+      await startBulbulCall();
+      return;
+    }
     setStatus("connecting");
     setError("");
     setLines([]);
@@ -298,34 +511,86 @@ export default function VoiceCoach({
         </p>
       )}
 
-      <div className="rounded-xl nested-box p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-            <Volume2 size={15} className="text-[var(--orange-strong)] shrink-0" />
-            <span>Voice</span>
+      <div className="rounded-xl nested-box p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
+              <Volume2 size={15} className="text-[var(--orange-strong)] shrink-0" />
+              <span>Voice</span>
+            </div>
+            <select
+              aria-label="Voice coach Bulbul voice"
+              className="field !w-auto !min-h-8 !py-1 !px-2.5 text-xs font-semibold"
+              value={activeSpeaker}
+              onChange={(e) => handleSelectVoice(e.target.value)}
+              disabled={voiceSaving || localSaving}
+            >
+              {BULBUL_SPEAKERS.map((s) => (
+                <option key={s.id} value={s.id}>{s.label}</option>
+              ))}
+            </select>
+            <Speak
+              text={`Hi, I am your MUDICHIDU voice coach using ${activeSpeakerLabel}. Ready to take one small five-minute step?`}
+              language={activeLanguage}
+              speaker={activeSpeaker}
+              label="Preview voice"
+            />
           </div>
-          <select
-            aria-label="Voice coach Bulbul voice"
-            className="field !w-auto !min-h-8 !py-1 !px-2.5 text-xs font-semibold"
-            value={activeSpeaker}
-            onChange={(e) => handleSelectVoice(e.target.value)}
-            disabled={voiceSaving || localSaving}
-          >
-            {BULBUL_SPEAKERS.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
-            ))}
-          </select>
-          <Speak
-            text={`Hi, I am your MUDICHIDU voice coach using ${activeSpeakerLabel}. Ready to take one small five-minute step?`}
-            language={activeLanguage}
-            speaker={activeSpeaker}
-            label="Preview voice"
-          />
+
+          <div className="inline-flex rounded-lg border border-[var(--line-strong)] bg-[var(--panel)] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              disabled={status !== "idle"}
+              onClick={() => setCallMode("bulbul")}
+              className={`px-2.5 py-1 rounded-md transition ${
+                callMode === "bulbul"
+                  ? "bg-[#171310] text-[#f8f0e0]"
+                  : "text-[var(--muted)] hover:text-[var(--text)]"
+              }`}
+            >
+              {activeSpeakerName} (Bulbul v4)
+            </button>
+            <button
+              type="button"
+              disabled={status !== "idle"}
+              onClick={() => setCallMode("studio")}
+              className={`px-2.5 py-1 rounded-md transition ${
+                callMode === "studio"
+                  ? "bg-[#171310] text-[#f8f0e0]"
+                  : "text-[var(--muted)] hover:text-[var(--text)]"
+              }`}
+            >
+              Live Studio Agent
+            </button>
+          </div>
         </div>
+
         <p className="text-[11px] text-[var(--muted)]">
-          Synced with Settings ({activeLanguage}) for Bulbul v4 Flash audio &amp; restarts; live call sends {resolveAgentLanguage(activeLanguage)}.
+          {callMode === "bulbul"
+            ? `Active call uses ${activeSpeakerLabel} in ${activeLanguage} (Saaras v4 + Sarvam 105B + Bulbul v4 Flash). Switch voices anytime above.`
+            : `Live Studio Agent uses your real-time Sarvam Studio persona (${resolveAgentLanguage(activeLanguage)}); switch to "${activeSpeakerName} (Bulbul v4)" to hear your selected speaker.`}
         </p>
       </div>
+
+      {status === "live" && callMode === "bulbul" && (
+        <div className="rounded-xl border border-emerald-600/35 bg-emerald-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs font-semibold text-[var(--text)]">
+            <Mic size={16} className={bulbulPhase === "listening" ? "text-emerald-700 animate-pulse" : "text-[var(--muted)]"} />
+            <span>
+              {bulbulPhase === "speaking"
+                ? `Coach speaking in ${activeSpeakerName}'s voice...`
+                : bulbulPhase === "thinking"
+                  ? "Transcribing & generating coaching response..."
+                  : "Listening to you... click Send reply when finished speaking."}
+            </span>
+          </div>
+          {bulbulPhase === "listening" && (
+            <button type="button" className="btn btn-sm" onClick={finishBulbulTurn}>
+              <Send size={13} /> Send reply
+            </button>
+          )}
+        </div>
+      )}
 
       {preparingRecording && (
         <p role="status" className="text-xs font-semibold text-[var(--muted)]">
