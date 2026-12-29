@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Brain, CheckCircle2, Command, Eye, EyeOff,
-  Lock, Mail, Sparkles, User, UserCheck,
+  ArrowLeft, ArrowRight, Brain, CheckCircle2, Command, ExternalLink, Eye, EyeOff,
+  Lock, Mail, PlayCircle, Sparkles, User, UserCheck,
 } from "lucide-react";
-import { LANGUAGES, loginUser, registerUser, setAuthSession } from "../api";
+import { LANGUAGES, loginUser, registerUser, setAuthSession, TUTORIAL_VIDEO_URL } from "../api";
 
 export default function Auth({
   initialMode = "login",
@@ -110,6 +110,22 @@ export default function Auth({
               <span><strong>Strict Data Isolation:</strong> Your goals, tasks, schedules, and chat assistant logs stay private to your account.</span>
             </li>
           </ul>
+
+          <a
+            href={TUTORIAL_VIDEO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 hover:bg-white/10 transition group"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <PlayCircle size={18} className="text-[#ff9c59] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#f8f0e0] truncate">New User Tutorial</p>
+                <p className="text-[11px] text-[#cfc3b2] truncate">Watch how MUDICHIDU works on YouTube</p>
+              </div>
+            </div>
+            <ExternalLink size={14} className="text-[#ffbe94] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </a>
 
           <div className="pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-[#b7aa97]">
             <span>Powered by 11 Sarvam AI Products</span>

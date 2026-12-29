@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  Activity, AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Clock3,
-  Flame, ListTodo, Play, RefreshCw, Sparkles, Target,
+  Activity, AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Clock3, ExternalLink,
+  Flame, ListTodo, Play, PlayCircle, RefreshCw, Sparkles, Target,
 } from "lucide-react";
-import { getDailyRecommendation, getDashboard } from "../api";
+import { getDailyRecommendation, getDashboard, TUTORIAL_VIDEO_URL } from "../api";
 import { TaskBreakdownDonut, WeeklyBarChart } from "../components/Charts";
 import { Speak } from "../components/Voice";
 import { SAMPLE_SCENARIOS } from "./Coach";
@@ -106,6 +106,28 @@ export default function Dashboard({ onNavigate, onStartRestart, settings, onTryS
       </div>
 
       {error && <p role="alert" className="error-text">{error}</p>}
+
+      <a
+        href={TUTORIAL_VIDEO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="card !py-3 !px-4 flex flex-wrap items-center justify-between gap-3 hover:border-[var(--btn-dark)] transition-colors group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="stat-icon !w-9 !h-9 shrink-0">
+            <PlayCircle size={18} />
+          </span>
+          <div className="min-w-0">
+            <p className="pixel !text-[var(--orange-strong)]">NEW USER TUTORIAL</p>
+            <p className="text-xs sm:text-sm font-bold text-[var(--text)]">
+              Watch how MUDICHIDU works — quick step-by-step video guide
+            </p>
+          </div>
+        </div>
+        <span className="btn btn-secondary btn-sm shrink-0">
+          Watch Demo <ExternalLink size={13} />
+        </span>
+      </a>
 
       {s.total_tasks === 0 && onTrySample && (
         <div className="panel !border-orange-300 space-y-3">

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity, BarChart3, Bell, Brain, CalendarDays, ChevronRight, Command,
+  Activity, BarChart3, Bell, Brain, CalendarDays, ChevronRight, Command, ExternalLink,
   Flame, History as HistoryIcon, LayoutDashboard, ListTodo, LogIn, LogOut, Mail, Menu,
-  MessageCircle, MessageSquareText, PanelLeftClose, Settings as SettingsIcon, Target, X, Zap,
+  MessageCircle, MessageSquareText, PanelLeftClose, PlayCircle, Settings as SettingsIcon, Target, X, Zap,
 } from "lucide-react";
 import {
   clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
   getStoredUser, getTasks, isGuestMode, LANGUAGES, logoutUser, setAuthSession,
-  setGuestMode, updateProfile, updateSettings, wakeBackend,
+  setGuestMode, TUTORIAL_VIDEO_URL, updateProfile, updateSettings, wakeBackend,
 } from "./api";
 import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
@@ -339,6 +339,35 @@ export default function App() {
             </div>
           ))}
         </nav>
+
+        {sidebarOpen ? (
+          <a
+            href={TUTORIAL_VIDEO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-3 flex items-center justify-between gap-2.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[#f8f0e0] hover:bg-white/10 transition group"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <PlayCircle size={16} className="text-[#ffbe94] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold leading-tight truncate">New User Tutorial</p>
+                <p className="text-[9.5px] text-[#b7aa97] truncate">Watch how it works</p>
+              </div>
+            </div>
+            <ExternalLink size={12} className="text-[#ffbe94] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </a>
+        ) : (
+          <a
+            href={TUTORIAL_VIDEO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="New User Tutorial — Watch how MUDICHIDU works"
+            aria-label="New User Tutorial"
+            className="nav-item mb-2 justify-center"
+          >
+            <PlayCircle size={17} strokeWidth={1.9} className="text-[#ffbe94] shrink-0" />
+          </a>
+        )}
 
         <div className="sidebar-profile">
           <div className="profile-avatar">{displayName.slice(0, 1).toUpperCase()}</div>

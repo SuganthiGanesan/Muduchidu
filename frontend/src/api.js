@@ -5,6 +5,7 @@ const AUTH_TOKEN_KEY = "mudichidu_auth_token";
 const AUTH_USER_KEY = "mudichidu_auth_user";
 const GUEST_MODE_KEY = "mudichidu_guest_mode";
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+export const TUTORIAL_VIDEO_URL = "https://youtu.be/re83K5UEcJk";
 
 let guestBootstrapPromise = null;
 let wakePromise = null;
