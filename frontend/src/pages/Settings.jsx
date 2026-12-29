@@ -50,22 +50,45 @@ export default function Settings({
     setSaving(true);
     setStatus("");
     setError("");
+    const hadAuth = Boolean(authUser);
     try {
       const updated = await updateSettings(form);
       if (onSettingsUpdated) onSettingsUpdated(updated);
-      if (authUser) {
-        const prof = await updateProfile({
-          name: form.display_name,
-          preferred_language: form.preferred_language,
-        });
-        if (prof?.user) {
-          setAuthSession(getAuthToken(), prof.user);
-          if (onUserUpdated) onUserUpdated(prof.user);
+      if (hadAuth && getAuthToken()) {
+        try {
+          const prof = await updateProfile({
+            name: form.display_name,
+            preferred_language: form.preferred_language,
+          });
+          if (prof?.user) {
+            setAuthSession(getAuthToken(), prof.user);
+            if (onUserUpdated) onUserUpdated(prof.user);
+          }
+          setStatus("Preferences saved.");
+        } catch (profErr) {
+          if (!getAuthToken()) {
+            if (onUserUpdated) onUserUpdated(null);
+            setStatus("Preferences saved to this browser. Your sign-in session had expired — click Sign In to reconnect your account.");
+          } else {
+            setError(profErr.message);
+          }
         }
+      } else {
+        setStatus("Preferences saved.");
       }
-      setStatus("Preferences saved.");
     } catch (e2) {
-      setError(e2.message);
+      if (hadAuth && !getAuthToken()) {
+        if (onUserUpdated) onUserUpdated(null);
+        try {
+          const guestUpdated = await updateSettings(form);
+          if (onSettingsUpdated) onSettingsUpdated(guestUpdated);
+          setStatus("Session expired (server restarted), so preferences were saved to guest mode. Click Sign In above to reconnect your account.");
+        } catch (guestErr) {
+          setError(guestErr.message);
+        }
+      } else {
+        setError(e2.message);
+      }
     }
     setSaving(false);
   }

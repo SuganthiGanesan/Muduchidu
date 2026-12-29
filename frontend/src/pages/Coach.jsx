@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, BrainCircuit, Sparkles, WandSparkles } from "lucide-react";
-import { analyzeGoal, LANGUAGES } from "../api";
+import { analyzeGoal, BULBUL_SPEAKERS, LANGUAGES, normalizeSpeaker, updateSettings } from "../api";
 import { Mic } from "../components/Voice";
 import Result from "../components/Result";
 import VoiceCoach from "../components/VoiceCoach";
@@ -26,10 +26,12 @@ export const SAMPLE_SCENARIOS = [
   },
 ];
 
-export default function Coach({ settings, onStartRestart, onNavigate, sampleGoal, onClearSample }) {
+export default function Coach({ settings, onSettingsUpdated, onStartRestart, onNavigate, sampleGoal, onClearSample }) {
   const [goal, setGoal] = useState("");
   const [struggle, setStruggle] = useState("");
   const [language, setLanguage] = useState(settings?.preferred_language || "English");
+  const [voiceSpeaker, setVoiceSpeaker] = useState(normalizeSpeaker(settings?.voice_speaker));
+  const [voiceSaving, setVoiceSaving] = useState(false);
   const [state, setState] = useState({ status: "idle" });
   const loading = state.status === "loading";
 
@@ -38,6 +40,29 @@ export default function Coach({ settings, onStartRestart, onNavigate, sampleGoal
       setLanguage(settings.preferred_language);
     }
   }, [settings?.preferred_language, sampleGoal]);
+
+  useEffect(() => {
+    if (settings?.voice_speaker) {
+      setVoiceSpeaker(normalizeSpeaker(settings.voice_speaker));
+    }
+  }, [settings?.voice_speaker]);
+
+  async function handleVoiceChange(nextSpeaker) {
+    const normalized = normalizeSpeaker(nextSpeaker);
+    setVoiceSpeaker(normalized);
+    if (onSettingsUpdated) {
+      onSettingsUpdated((prev) => ({ ...(prev || {}), voice_speaker: normalized }));
+    }
+    setVoiceSaving(true);
+    try {
+      const updated = await updateSettings({ voice_speaker: normalized });
+      if (onSettingsUpdated) onSettingsUpdated(updated);
+    } catch {
+      // Keep local selection active for immediate playback even if backend save is transiently unavailable.
+    } finally {
+      setVoiceSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!sampleGoal) return;
@@ -140,11 +165,26 @@ export default function Coach({ settings, onStartRestart, onNavigate, sampleGoal
           <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-3">
               <Mic onText={(t) => setGoal((old) => `${old} ${t}`.trim())} label="Voice input (Saaras)" />
-              <label className="w-44">
+              <label className="w-40">
                 <span className="field-label">REPLY LANGUAGE</span>
                 <select className="field !py-2 text-xs" value={language} onChange={(e) => setLanguage(e.target.value)}>
                   {LANGUAGES.map((l) => (
                     <option key={l}>{l}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="w-48">
+                <span className="field-label">
+                  COACH VOICE {voiceSaving ? "(SAVING...)" : ""}
+                </span>
+                <select
+                  aria-label="Coach voice"
+                  className="field !py-2 text-xs"
+                  value={voiceSpeaker}
+                  onChange={(e) => handleVoiceChange(e.target.value)}
+                >
+                  {BULBUL_SPEAKERS.map((s) => (
+                    <option key={s.id} value={s.id}>{s.label}</option>
                   ))}
                 </select>
               </label>
@@ -202,13 +242,18 @@ export default function Coach({ settings, onStartRestart, onNavigate, sampleGoal
           data={state.data}
           goal={state.goal}
           language={state.language}
-          speaker={settings?.voice_speaker || "shubh_en_recovery"}
+          speaker={voiceSpeaker}
           onStartRestart={onStartRestart}
           onNavigate={onNavigate}
         />
       )}
 
-      <VoiceCoach />
+      <VoiceCoach
+        settings={settings}
+        voiceSpeaker={voiceSpeaker}
+        onVoiceChange={handleVoiceChange}
+        voiceSaving={voiceSaving}
+      />
     </div>
   );
 }

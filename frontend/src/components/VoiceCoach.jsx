@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Phone, PhoneOff, Radio } from "lucide-react";
+import { Download, Phone, PhoneOff, Radio, Volume2 } from "lucide-react";
 import { BrowserAudioInterface, ConversationAgent, InteractionType } from "sarvam-conv-ai-sdk/browser";
-import { apiFetch } from "../api";
-import { toWav, triggerBlobDownload } from "./Voice";
+import { apiFetch, BULBUL_SPEAKERS, normalizeSpeaker, updateSettings } from "../api";
+import { Speak, toWav, triggerBlobDownload } from "./Voice";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
@@ -82,7 +82,23 @@ class RecordingBrowserAudioInterface extends BrowserAudioInterface {
   }
 }
 
-export default function VoiceCoach() {
+const SUPPORTED_AGENT_LANGUAGES = new Set([
+  "English", "Tamil", "Hindi", "Telugu", "Kannada", "Malayalam",
+  "Bengali", "Marathi", "Gujarati", "Punjabi", "Odia",
+]);
+
+function resolveAgentLanguage(preferred) {
+  if (preferred === "Tanglish") return "Tamil";
+  return SUPPORTED_AGENT_LANGUAGES.has(preferred) ? preferred : "English";
+}
+
+export default function VoiceCoach({
+  settings,
+  onSettingsUpdated,
+  voiceSpeaker,
+  onVoiceChange,
+  voiceSaving = false,
+}) {
   const agent = useRef(null);
   const audioIfaceRef = useRef(null);
   const finishingRef = useRef(false);
@@ -90,8 +106,34 @@ export default function VoiceCoach() {
   const [lines, setLines] = useState([]);
   const [callRecording, setCallRecording] = useState(null);
   const [preparingRecording, setPreparingRecording] = useState(false);
+  const [localSaving, setLocalSaving] = useState(false);
   const [error, setError] = useState("");
   const recordingUrlRef = useRef("");
+
+  const activeSpeaker = normalizeSpeaker(voiceSpeaker || settings?.voice_speaker);
+  const activeLanguage = settings?.preferred_language || "English";
+  const activeSpeakerLabel =
+    BULBUL_SPEAKERS.find((s) => s.id === activeSpeaker)?.label || activeSpeaker;
+
+  async function handleSelectVoice(nextId) {
+    if (onVoiceChange) {
+      await onVoiceChange(nextId);
+      return;
+    }
+    const normalized = normalizeSpeaker(nextId);
+    if (onSettingsUpdated) {
+      onSettingsUpdated((prev) => ({ ...(prev || {}), voice_speaker: normalized }));
+    }
+    setLocalSaving(true);
+    try {
+      const updated = await updateSettings({ voice_speaker: normalized });
+      if (onSettingsUpdated) onSettingsUpdated(updated);
+    } catch {
+      // Ignore transient error; local selection remains active.
+    } finally {
+      setLocalSaving(false);
+    }
+  }
 
   function clearCallRecording() {
     if (recordingUrlRef.current) {
@@ -174,6 +216,11 @@ export default function VoiceCoach() {
           interaction_type: InteractionType.CALL,
           input_sample_rate: 16000,
           output_sample_rate: 16000,
+          initial_language_name: resolveAgentLanguage(activeLanguage),
+          agent_variables: {
+            preferred_language: activeLanguage,
+            voice_speaker: activeSpeaker,
+          },
         },
         audioInterface,
         transcriptCallback: async (m) => setLines((old) => [...old.slice(-49), `${m.role}: ${m.content}`]),
@@ -250,6 +297,35 @@ export default function VoiceCoach() {
           {error}
         </p>
       )}
+
+      <div className="rounded-xl nested-box p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
+            <Volume2 size={15} className="text-[var(--orange-strong)] shrink-0" />
+            <span>Voice</span>
+          </div>
+          <select
+            aria-label="Voice coach Bulbul voice"
+            className="field !w-auto !min-h-8 !py-1 !px-2.5 text-xs font-semibold"
+            value={activeSpeaker}
+            onChange={(e) => handleSelectVoice(e.target.value)}
+            disabled={voiceSaving || localSaving}
+          >
+            {BULBUL_SPEAKERS.map((s) => (
+              <option key={s.id} value={s.id}>{s.label}</option>
+            ))}
+          </select>
+          <Speak
+            text={`Hi, I am your MUDICHIDU voice coach using ${activeSpeakerLabel}. Ready to take one small five-minute step?`}
+            language={activeLanguage}
+            speaker={activeSpeaker}
+            label="Preview voice"
+          />
+        </div>
+        <p className="text-[11px] text-[var(--muted)]">
+          Synced with Settings ({activeLanguage}) for Bulbul v4 Flash audio &amp; restarts; live call sends {resolveAgentLanguage(activeLanguage)}.
+        </p>
+      </div>
 
       {preparingRecording && (
         <p role="status" className="text-xs font-semibold text-[var(--muted)]">

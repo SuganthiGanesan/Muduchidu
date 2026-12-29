@@ -10,6 +10,7 @@ export const TUTORIAL_VIDEO_URL = "https://youtu.be/re83K5UEcJk";
 let guestBootstrapPromise = null;
 let wakePromise = null;
 const wakingListeners = new Set();
+const authClearedListeners = new Set();
 let isBackendWaking = false;
 
 const REMOTE_RETRY_DELAYS_MS = [2500, 4000, 5000, 7000, 9000, 10000, 12000];
@@ -83,8 +84,21 @@ export function setAuthSession(token, user) {
 }
 
 export function clearAuthSession() {
+  const hadSession = Boolean(localStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_USER_KEY));
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
+  if (hadSession) {
+    authClearedListeners.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
+  }
+}
+
+export function subscribeAuthCleared(listener) {
+  authClearedListeners.add(listener);
+  return () => authClearedListeners.delete(listener);
 }
 
 export function isGuestMode() {

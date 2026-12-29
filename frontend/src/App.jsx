@@ -7,7 +7,7 @@ import {
 import {
   clearAuthSession, getAuthToken, getCapabilities, getMe, getSettings,
   getStoredUser, getTasks, isGuestMode, LANGUAGES, logoutUser, setAuthSession,
-  setGuestMode, subscribeBackendWaking, TUTORIAL_VIDEO_URL, updateProfile, updateSettings, wakeBackend,
+  setGuestMode, subscribeAuthCleared, subscribeBackendWaking, TUTORIAL_VIDEO_URL, updateProfile, updateSettings, wakeBackend,
 } from "./api";
 import ChatPanel from "./components/ChatPanel";
 import FiveMinuteRestartModal from "./components/FiveMinuteRestartModal";
@@ -87,6 +87,12 @@ export default function App() {
   const [restartSession, setRestartSession] = useState(null);
   const notifiedRef = useRef(new Set());
   const wasWakingRef = useRef(false);
+
+  useEffect(() => {
+    return subscribeAuthCleared(() => {
+      setAuthUser(null);
+    });
+  }, []);
 
   useEffect(() => {
     return subscribeBackendWaking((waking) => {
@@ -236,6 +242,7 @@ export default function App() {
         return (
           <Coach
             settings={settings}
+            onSettingsUpdated={setSettings}
             onStartRestart={setRestartSession}
             onNavigate={navigateTo}
             sampleGoal={sampleGoal}
