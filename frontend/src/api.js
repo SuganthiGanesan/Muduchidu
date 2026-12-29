@@ -389,8 +389,3 @@ export const loginUser = (body) =>
 export const getMe = () => apiFetch("/api/auth/me");
 export const logoutUser = () => apiFetch("/api/auth/logout", { method: "POST" }).catch(() => ({ ok: true }));
 export const updateProfile = (body) => jsonReq("/api/auth/profile", "PATCH", body);
-export const getEmailAuthStatus = () => apiFetch("/api/auth/email-status");
-export const sendVerificationCode = () => jsonReq("/api/auth/send-verification", "POST", {});
-export const verifyEmailCode = (code) => jsonReq("/api/auth/verify-email", "POST", { code });
-export const forgotPassword = (email) => jsonReq("/api/auth/forgot-password", "POST", { email });
-export const resetPassword = (body) => jsonReq("/api/auth/reset-password", "POST", body);
