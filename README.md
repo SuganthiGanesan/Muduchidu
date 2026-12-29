@@ -9,7 +9,7 @@ An AI follow-through agent for procrastinators, built end to end on <a href="htt
 
 <p align="center">
   <a href="https://muduchidu.vercel.app/"><b>Open Live App →</b></a> ·
-  <a href="https://youtu.be/DmGuODepBPg"><b>Watch Demo Video</b></a> ·
+  <a href="https://youtu.be/re83K5UEcJk"><b>Watch Demo Video</b></a> ·
   <a href="#all-screens-explained"><b>All 15 Screens</b></a> ·
   <a href="#how-mudichidu-is-different-from-existing-tools"><b>Why It's Different</b></a> ·
   <a href="#how-mudichidu-uses-all-11-sarvam-ai-products"><b>11 Sarvam Products</b></a>
@@ -19,7 +19,7 @@ An AI follow-through agent for procrastinators, built end to end on <a href="htt
   <img alt="Sarvam AI 11/11 Products" src="https://img.shields.io/badge/Sarvam_AI-11_of_11_products-C94B10" />
   <img alt="React 19 + Vite" src="https://img.shields.io/badge/React_19-Vite_6-171310?logo=react&logoColor=61DAFB" />
   <img alt="FastAPI + SQLite" src="https://img.shields.io/badge/FastAPI-SQLite-009688?logo=fastapi&logoColor=white" />
-  <img alt="26 tests passing" src="https://img.shields.io/badge/pytest-26_passing-0F8A5F" />
+  <img alt="37 tests passing" src="https://img.shields.io/badge/pytest-37_passing-0F8A5F" />
   <img alt="12 languages" src="https://img.shields.io/badge/Languages-12_supported-C94B10" />
   <img alt="Live on Vercel" src="https://img.shields.io/badge/Vercel-live-000000?logo=vercel&logoColor=white" />
 </p>
@@ -433,7 +433,7 @@ mudichidu-app/
 │   │   └── routes/                # auth, chat, coach, dashboard, document, dub, email_assistant,
 │   │                              # goals, goals_crud, history, insights, memory, recovery,
 │   │                              # rescue, review, schedule, settings, tasks, voice
-│   └── tests/                     # 26 automated tests + 1 gated live test
+│   └── tests/                     # 37 automated tests + 1 gated live test
 ├── frontend/
 │   └── src/
 │       ├── api.js                 # Auth storage, Bearer/Visitor headers, typed API calls
@@ -506,7 +506,7 @@ Open `http://localhost:5173`.
 
 ```cmd
 cd backend && .venv\Scripts\python.exe -m pytest -v
-:: 26 passed, 1 skipped (test_api.py::test_live_endpoint skipped unless RUN_LIVE=1)
+:: 37 passed, 1 skipped (test_api.py::test_live_endpoint skipped unless RUN_LIVE=1)
 
 cd frontend && npm run build
 :: Production Vite bundle check (2,305 modules)
